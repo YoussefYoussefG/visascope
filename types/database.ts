@@ -38,6 +38,13 @@ export type PassportRankingRow = {
   last_updated: string | null;
 };
 
+export type UserTravelHubRow = {
+  user_id: string;
+  saved_passports: string[];
+  watchlist: string[];
+  updated_at: string;
+};
+
 export interface VisaDestinationItem {
   destination_iso3: string;
   destination_iso2: string | null;
@@ -130,6 +137,22 @@ export type Database = {
             referencedColumns: ["iso3"];
           },
         ];
+      };
+      user_travel_hub: {
+        Row: UserTravelHubRow;
+        Insert: {
+          user_id: string;
+          saved_passports?: string[];
+          watchlist?: string[];
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          saved_passports?: string[];
+          watchlist?: string[];
+          updated_at?: string;
+        };
+        Relationships: [];
       };
     };
     Views: {

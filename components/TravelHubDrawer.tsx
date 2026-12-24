@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 export function TravelHubDrawer() {
   const {
     user,
+    authProvider,
     hubOpen,
     closeHub,
     storageMode,
@@ -66,19 +67,21 @@ export function TravelHubDrawer() {
             <span
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                storageMode === "firestore"
+                storageMode !== "local"
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300"
                   : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
               )}
             >
-              {storageMode === "firestore" ? (
+              {storageMode !== "local" ? (
                 <Cloud className="h-3 w-3" />
               ) : (
                 <HardDrive className="h-3 w-3" />
               )}
               {storageMode === "firestore"
                 ? "Cloud Synced · Firestore"
-                : "Local Storage"}
+                : storageMode === "supabase"
+                  ? "Cloud Synced · Supabase"
+                  : "Local Storage"}
             </span>
 
             {user ? (
@@ -90,7 +93,7 @@ export function TravelHubDrawer() {
                 <LogOut className="h-3.5 w-3.5" />
                 <span>Sign out</span>
               </button>
-            ) : (
+            ) : authProvider !== "none" ? (
               <button
                 type="button"
                 onClick={() => {
@@ -100,9 +103,9 @@ export function TravelHubDrawer() {
                 className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
               >
                 <LogIn className="h-3.5 w-3.5" />
-                <span>Sync with Google</span>
+                <span>Sign In to Sync</span>
               </button>
-            )}
+            ) : null}
           </div>
           {user?.email && (
             <p className="mt-1 truncate text-[11px] text-slate-500 dark:text-slate-400">

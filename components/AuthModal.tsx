@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Cloud, Loader2, LogIn, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, LogIn, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 
 export function AuthModal() {
   const {
     authModalOpen,
     closeAuthModal,
-    firebaseConfigured,
+    authProvider,
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
@@ -19,11 +19,13 @@ export function AuthModal() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  if (!authModalOpen) return null;
+  if (!authModalOpen || authProvider === "none") return null;
 
   async function handleGoogle() {
     setError(null);
+    setNotice(null);
     setSubmitting(true);
     try {
       await signInWithGoogle();
@@ -37,15 +39,25 @@ export function AuthModal() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     setSubmitting(true);
     try {
       if (mode === "signin") {
         await signInWithEmail(email, password);
+        setEmail("");
+        setPassword("");
       } else {
-        await signUpWithEmail(email, password);
+        const res = await signUpWithEmail(email, password);
+        setPassword("");
+        if (res.needsEmailConfirmation) {
+          setNotice(
+            "Account created! Check your email inbox to confirm your address, then sign in."
+          );
+          setMode("signin");
+        } else {
+          setEmail("");
+        }
       }
-      setEmail("");
-      setPassword("");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Authentication failed."
@@ -73,10 +85,12 @@ export function AuthModal() {
               id="auth-modal-title"
               className="text-lg font-bold text-slate-900 dark:text-white"
             >
-              Sync Your Travel Hub
+              {mode === "signin" ? "Sign In to VisaScope" : "Create Your Account"}
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Powered by Firebase Auth &amp; Cloud Firestore
+              {authProvider === "firebase"
+                ? "Cloud Sync via Firebase Auth & Firestore"
+                : "Cloud Sync via Supabase Auth"}
             </p>
           </div>
           <button
@@ -90,34 +104,7 @@ export function AuthModal() {
         </div>
 
         <div className="space-y-4 p-5">
-          {!firebaseConfigured ? (
-            <div className="space-y-3">
-              <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                <Cloud className="mt-0.5 h-4 w-4 shrink-0" />
-                <div className="space-y-1">
-                  <p className="font-semibold">
-                    Local Mode Active — Ready for Firebase
-                  </p>
-                  <p className="text-amber-800/90 dark:text-amber-200/80">
-                    Your Saved Passports and Watchlist work right now in{" "}
-                    <strong>localStorage</strong>. To enable cross-device Google
-                    Sign-In, Firestore sync, and Gemini AI Logic, add the{" "}
-                    <code className="rounded bg-amber-100 px-1 font-mono dark:bg-amber-900/50">
-                      NEXT_PUBLIC_FIREBASE_*
-                    </code>{" "}
-                    keys from <code className="font-mono">.env.example</code>.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={closeAuthModal}
-                className="w-full rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
-              >
-                Continue in Local Mode
-              </button>
-            </div>
-          ) : (
+          {authProvider === "firebase" && (
             <>
               <button
                 type="button"
@@ -140,72 +127,90 @@ export function AuthModal() {
                 </span>
                 <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
               </div>
-
-              <form onSubmit={handleSubmit} className="space-y-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                    Email
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="traveler@example.com"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                    Password
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                  />
-                </div>
-
-                {error && (
-                  <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
-                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>{error}</span>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60"
-                >
-                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  <span>
-                    {mode === "signin" ? "Sign In" : "Create Account"}
-                  </span>
-                </button>
-              </form>
-
-              <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-                {mode === "signin"
-                  ? "Don't have an account?"
-                  : "Already have an account?"}{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode(mode === "signin" ? "signup" : "signin");
-                    setError(null);
-                  }}
-                  className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
-                >
-                  {mode === "signin" ? "Sign up" : "Sign in"}
-                </button>
-              </p>
             </>
           )}
+
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            Save your passports and destination watchlist across every device.
+          </p>
+
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div>
+              <label
+                htmlFor="auth-email"
+                className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
+              >
+                Email
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="traveler@example.com"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="auth-password"
+                className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
+              >
+                Password
+              </label>
+              <input
+                id="auth-password"
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+
+            {notice && (
+              <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{notice}</span>
+              </div>
+            )}
+
+            {error && (
+              <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60"
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{mode === "signin" ? "Sign In" : "Create Account"}</span>
+            </button>
+          </form>
+
+          <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+            {mode === "signin"
+              ? "Don't have an account?"
+              : "Already have an account?"}{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setMode(mode === "signin" ? "signup" : "signin");
+                setError(null);
+                setNotice(null);
+              }}
+              className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+            >
+              {mode === "signin" ? "Sign up" : "Sign in"}
+            </button>
+          </p>
         </div>
       </div>
     </div>

@@ -14,24 +14,38 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
-  signOut,
-  type User,
+  signOut as firebaseSignOut,
 } from "firebase/auth";
 import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { getFirebaseAuth, getFirebaseDb, isFirebaseConfigured } from "@/lib/firebase";
+import { createBrowserSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 
 const LOCAL_STORAGE_KEY = "visascope_travel_hub_v1";
+
+export type AuthProviderKind = "firebase" | "supabase" | "none";
+export type StorageMode = "firestore" | "supabase" | "local";
+
+export interface AuthUser {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+}
 
 interface LocalHubState {
   savedPassports: string[];
   watchlist: string[];
 }
 
+interface SignUpResult {
+  needsEmailConfirmation: boolean;
+}
+
 interface AuthContextValue {
-  user: User | null;
+  user: AuthUser | null;
+  authProvider: AuthProviderKind;
   firebaseConfigured: boolean;
   authLoading: boolean;
-  storageMode: "firestore" | "local";
+  storageMode: StorageMode;
   savedPassports: string[];
   watchlist: string[];
   authModalOpen: boolean;
@@ -42,7 +56,7 @@ interface AuthContextValue {
   closeHub: () => void;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
-  signUpWithEmail: (email: string, password: string) => Promise<void>;
+  signUpWithEmail: (email: string, password: string) => Promise<SignUpResult>;
   signOutUser: () => Promise<void>;
   toggleWatchlist: (iso3: string) => Promise<void>;
   addSavedPassport: (iso3: string) => Promise<void>;
@@ -94,45 +108,96 @@ function writeLocalHub(state: LocalHubState) {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [firebaseConfigured, setFirebaseConfigured] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+  const [authProvider, setAuthProvider] = useState<AuthProviderKind>("none");
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [savedPassports, setSavedPassports] = useState<string[]>([]);
   const [watchlist, setWatchlist] = useState<string[]>([]);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [hubOpen, setHubOpen] = useState(false);
 
-  // Initialize local state and Firebase Auth listener
+  // Detect active auth provider and initialize session listener
   useEffect(() => {
-    const configured = isFirebaseConfigured();
-    setFirebaseConfigured(configured);
-
     const local = readLocalHub();
     setSavedPassports(local.savedPassports);
     setWatchlist(local.watchlist);
 
-    if (!configured) {
-      setAuthLoading(false);
-      return;
+    if (isFirebaseConfigured()) {
+      setAuthProvider("firebase");
+      const auth = getFirebaseAuth();
+      if (!auth) {
+        setAuthLoading(false);
+        return;
+      }
+      const unsub = onAuthStateChanged(auth, (fbUser) => {
+        if (fbUser) {
+          setUser({
+            uid: fbUser.uid,
+            email: fbUser.email,
+            displayName: fbUser.displayName,
+          });
+        } else {
+          setUser(null);
+        }
+        setAuthLoading(false);
+      });
+      return () => unsub();
     }
 
-    const auth = getFirebaseAuth();
-    if (!auth) {
-      setAuthLoading(false);
-      return;
+    if (isSupabaseConfigured()) {
+      setAuthProvider("supabase");
+      const supabase = createBrowserSupabaseClient();
+      let active = true;
+
+      void supabase.auth.getUser().then(({ data }) => {
+        if (!active) return;
+        if (data.user) {
+          setUser({
+            uid: data.user.id,
+            email: data.user.email ?? null,
+            displayName:
+              (data.user.user_metadata?.full_name as string | undefined) ??
+              (data.user.user_metadata?.name as string | undefined) ??
+              null,
+          });
+        } else {
+          setUser(null);
+        }
+        setAuthLoading(false);
+      });
+
+      const { data: listener } = supabase.auth.onAuthStateChange(
+        (_event, session) => {
+          if (!active) return;
+          if (session?.user) {
+            setUser({
+              uid: session.user.id,
+              email: session.user.email ?? null,
+              displayName:
+                (session.user.user_metadata?.full_name as string | undefined) ??
+                (session.user.user_metadata?.name as string | undefined) ??
+                null,
+            });
+          } else {
+            setUser(null);
+          }
+          setAuthLoading(false);
+        }
+      );
+
+      return () => {
+        active = false;
+        listener.subscription.unsubscribe();
+      };
     }
 
-    const unsub = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setAuthLoading(false);
-    });
-
-    return () => unsub();
+    setAuthProvider("none");
+    setAuthLoading(false);
   }, []);
 
-  // Sync Firestore users/{uid} document when signed in
+  // Sync Firestore users/{uid} when using Firebase Auth
   useEffect(() => {
-    if (!user || !firebaseConfigured) return;
+    if (!user || authProvider !== "firebase") return;
     const db = getFirebaseDb();
     if (!db) return;
 
@@ -146,6 +211,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const remoteWatchlist = sanitizeIsoList(data.watchlist, 200);
         setSavedPassports(remotePassports);
         setWatchlist(remoteWatchlist);
+        writeLocalHub({
+          savedPassports: remotePassports,
+          watchlist: remoteWatchlist,
+        });
       },
       (err) => {
         console.warn("[AuthProvider] Firestore snapshot error:", err);
@@ -153,7 +222,68 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
 
     return () => unsub();
-  }, [user, firebaseConfigured]);
+  }, [user, authProvider]);
+
+  // Sync Supabase public.user_travel_hub when using Supabase Auth
+  useEffect(() => {
+    if (!user || authProvider !== "supabase") return;
+    const supabase = createBrowserSupabaseClient();
+    let active = true;
+
+    async function loadOrSeedRemoteHub() {
+      if (!user) return;
+      const { data, error } = await supabase
+        .from("user_travel_hub")
+        .select("saved_passports, watchlist")
+        .eq("user_id", user.uid)
+        .maybeSingle();
+
+      if (!active || error) {
+        if (error) {
+          console.warn("[AuthProvider] Supabase hub fetch error:", error.message);
+        }
+        return;
+      }
+
+      if (data) {
+        const remotePassports = sanitizeIsoList(data.saved_passports, 5);
+        const remoteWatchlist = sanitizeIsoList(data.watchlist, 200);
+        setSavedPassports(remotePassports);
+        setWatchlist(remoteWatchlist);
+        writeLocalHub({
+          savedPassports: remotePassports,
+          watchlist: remoteWatchlist,
+        });
+      } else {
+        // Seed remote row from any existing local saved passports / watchlist
+        const local = readLocalHub();
+        if (local.savedPassports.length > 0 || local.watchlist.length > 0) {
+          const { error: upsertErr } = await supabase
+            .from("user_travel_hub")
+            .upsert(
+              {
+                user_id: user.uid,
+                saved_passports: local.savedPassports,
+                watchlist: local.watchlist,
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: "user_id" }
+            );
+          if (upsertErr) {
+            console.warn(
+              "[AuthProvider] Supabase hub seed error:",
+              upsertErr.message
+            );
+          }
+        }
+      }
+    }
+
+    void loadOrSeedRemoteHub();
+    return () => {
+      active = false;
+    };
+  }, [user, authProvider]);
 
   const persistPartial = useCallback(
     async (patch: Partial<LocalHubState>) => {
@@ -168,7 +298,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         watchlist: nextWatchlist,
       });
 
-      if (user && firebaseConfigured) {
+      if (!user) return;
+
+      if (authProvider === "firebase") {
         const db = getFirebaseDb();
         if (db) {
           const userDocRef = doc(db, "users", user.uid);
@@ -183,9 +315,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           await setDoc(userDocRef, payload, { merge: true });
         }
+        return;
+      }
+
+      if (authProvider === "supabase") {
+        const supabase = createBrowserSupabaseClient();
+        const { error } = await supabase.from("user_travel_hub").upsert(
+          {
+            user_id: user.uid,
+            saved_passports: nextPassports,
+            watchlist: nextWatchlist,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id" }
+        );
+        if (error) {
+          console.warn("[AuthProvider] Supabase hub save error:", error.message);
+        }
       }
     },
-    [savedPassports, watchlist, user, firebaseConfigured]
+    [savedPassports, watchlist, user, authProvider]
   );
 
   const toggleWatchlist = useCallback(
@@ -222,41 +371,101 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signInWithGoogle = useCallback(async () => {
+    if (authProvider !== "firebase") {
+      throw new Error("Google sign-in requires Firebase Auth configuration.");
+    }
     const auth = getFirebaseAuth();
-    if (!auth) throw new Error("Firebase is not configured yet.");
+    if (!auth) throw new Error("Firebase is not configured.");
     const provider = new GoogleAuthProvider();
     await signInWithPopup(auth, provider);
     setAuthModalOpen(false);
-  }, []);
+  }, [authProvider]);
 
-  const signInWithEmail = useCallback(async (email: string, password: string) => {
-    const auth = getFirebaseAuth();
-    if (!auth) throw new Error("Firebase is not configured yet.");
-    await signInWithEmailAndPassword(auth, email, password);
-    setAuthModalOpen(false);
-  }, []);
+  const signInWithEmail = useCallback(
+    async (email: string, password: string) => {
+      if (authProvider === "firebase") {
+        const auth = getFirebaseAuth();
+        if (!auth) throw new Error("Firebase is not configured.");
+        await signInWithEmailAndPassword(auth, email, password);
+        setAuthModalOpen(false);
+        return;
+      }
 
-  const signUpWithEmail = useCallback(async (email: string, password: string) => {
-    const auth = getFirebaseAuth();
-    if (!auth) throw new Error("Firebase is not configured yet.");
-    await createUserWithEmailAndPassword(auth, email, password);
-    setAuthModalOpen(false);
-  }, []);
+      if (authProvider === "supabase") {
+        const supabase = createBrowserSupabaseClient();
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw new Error(error.message);
+        setAuthModalOpen(false);
+        return;
+      }
+
+      throw new Error("Authentication is not configured.");
+    },
+    [authProvider]
+  );
+
+  const signUpWithEmail = useCallback(
+    async (email: string, password: string): Promise<SignUpResult> => {
+      if (authProvider === "firebase") {
+        const auth = getFirebaseAuth();
+        if (!auth) throw new Error("Firebase is not configured.");
+        await createUserWithEmailAndPassword(auth, email, password);
+        setAuthModalOpen(false);
+        return { needsEmailConfirmation: false };
+      }
+
+      if (authProvider === "supabase") {
+        const supabase = createBrowserSupabaseClient();
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo:
+              typeof window !== "undefined" ? window.location.origin : undefined,
+          },
+        });
+        if (error) throw new Error(error.message);
+        if (data.session) {
+          setAuthModalOpen(false);
+          return { needsEmailConfirmation: false };
+        }
+        return { needsEmailConfirmation: true };
+      }
+
+      throw new Error("Authentication is not configured.");
+    },
+    [authProvider]
+  );
 
   const signOutUser = useCallback(async () => {
-    const auth = getFirebaseAuth();
-    if (!auth) return;
-    await signOut(auth);
-  }, []);
+    if (authProvider === "firebase") {
+      const auth = getFirebaseAuth();
+      if (auth) await firebaseSignOut(auth);
+      return;
+    }
+    if (authProvider === "supabase") {
+      const supabase = createBrowserSupabaseClient();
+      await supabase.auth.signOut();
+    }
+  }, [authProvider]);
 
-  const storageMode: "firestore" | "local" =
-    user && firebaseConfigured ? "firestore" : "local";
+  const storageMode: StorageMode = !user
+    ? "local"
+    : authProvider === "firebase"
+      ? "firestore"
+      : authProvider === "supabase"
+        ? "supabase"
+        : "local";
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        firebaseConfigured,
+        authProvider,
+        firebaseConfigured: authProvider === "firebase",
         authLoading,
         storageMode,
         savedPassports,

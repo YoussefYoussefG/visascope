@@ -111,3 +111,42 @@ ORDER BY
   country_name ASC;
 
 GRANT SELECT ON public.live_passport_rankings TO anon, authenticated;
+
+-- 5. User Travel Hub (Per-User Saved Passports & Watchlist)
+CREATE TABLE IF NOT EXISTS public.user_travel_hub (
+  user_id UUID PRIMARY KEY REFERENCES auth.users (id) ON DELETE CASCADE,
+  saved_passports TEXT[] NOT NULL DEFAULT '{}'::TEXT[]
+    CHECK (cardinality(saved_passports) <= 5),
+  watchlist TEXT[] NOT NULL DEFAULT '{}'::TEXT[]
+    CHECK (cardinality(watchlist) <= 200),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE public.user_travel_hub IS 'Per-user synced saved passports and destination watchlist for VisaScope.';
+
+ALTER TABLE public.user_travel_hub ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view own travel hub" ON public.user_travel_hub;
+CREATE POLICY "Users can view own travel hub"
+  ON public.user_travel_hub FOR SELECT
+  TO authenticated
+  USING ((select auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users can insert own travel hub" ON public.user_travel_hub;
+CREATE POLICY "Users can insert own travel hub"
+  ON public.user_travel_hub FOR INSERT
+  TO authenticated
+  WITH CHECK ((select auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users can update own travel hub" ON public.user_travel_hub;
+CREATE POLICY "Users can update own travel hub"
+  ON public.user_travel_hub FOR UPDATE
+  TO authenticated
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users can delete own travel hub" ON public.user_travel_hub;
+CREATE POLICY "Users can delete own travel hub"
+  ON public.user_travel_hub FOR DELETE
+  TO authenticated
+  USING ((select auth.uid()) = user_id);
