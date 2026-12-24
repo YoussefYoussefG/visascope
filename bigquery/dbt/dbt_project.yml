@@ -1,0 +1,18 @@
+name: 'visascope_analytics'
+version: '1.0.0'
+config-version: 2
+
+profile: 'visascope_bigquery'
+
+model-paths: ['models']
+target-path: 'target'
+clean-targets:
+  - 'target'
+  - 'dbt_packages'
+
+models:
+  visascope_analytics:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

@@ -1,0 +1,149 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {userId} — must equal request.auth.uid
+// Fields:
+//   - savedPassports: list of strings (optional, max 5 items)
+//       Each element must be a 3-character uppercase ISO3 code (^[A-Z]{3}$).
+//       All up to 5 elements are validated individually.
+//   - watchlist: list of strings (optional, max 200 items)
+//       Intended to contain 3-character uppercase ISO3 codes (^[A-Z]{3}$).
+//       Note: Firestore Security Rules do not support arbitrary loops, so
+//       this rule enforces list type, max length (200), and boundary element
+//       checks (first and last element) only.
+//   - updatedAt: timestamp (required on create and update)
+//       Must equal request.time (written via serverTimestamp()).
+//   - email: string (<= 320 chars, valid email format) or null (optional)
+//       Private PII; strictly restricted to the owning user.
+//   - displayName: string (<= 120 chars) or null (optional)
+//
+// Access Patterns (components/AuthProvider.tsx):
+//   - Single-document reads/writes at users/{request.auth.uid}.
+//   - Partial writes via setDoc(ref, partialPayload, { merge: true }).
+//     In Firestore rules, request.resource.data represents the merged
+//     document state after the write, so schema validation applies cleanly
+//     to both create and update operations.
+//   - Collection listing on users is explicitly denied to prevent enumeration.
+//   - All other collections and subcollections are denied by default.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document path.
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check that a map contains all required keys.
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Check that a map contains no keys outside the allowlist.
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate an uppercase 3-letter ISO3 country code (e.g., "USA", "JPN").
+    function isValidIso3Code(code) {
+      return code is string && code.matches('^[A-Z]{3}$');
+    }
+
+    // Validate savedPassports list (max 5 items, every element matches ^[A-Z]{3}$).
+    function isValidSavedPassports(items) {
+      return items is list &&
+             items.size() <= 5 &&
+             (items.size() < 1 || isValidIso3Code(items[0])) &&
+             (items.size() < 2 || isValidIso3Code(items[1])) &&
+             (items.size() < 3 || isValidIso3Code(items[2])) &&
+             (items.size() < 4 || isValidIso3Code(items[3])) &&
+             (items.size() < 5 || isValidIso3Code(items[4]));
+    }
+
+    // Validate watchlist list (max 200 items, boundary elements match ^[A-Z]{3}$).
+    // Limitation: CEL in Firestore rules lacks loops, so interior indices (1..size-2)
+    // cannot be exhaustively regex-checked without hitting expression limits.
+    function isValidWatchlist(items) {
+      return items is list &&
+             items.size() <= 200 &&
+             (items.size() == 0 ||
+              (isValidIso3Code(items[0]) &&
+               isValidIso3Code(items[items.size() - 1])));
+    }
+
+    // Validate email format with length checked before regex evaluation.
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 320 &&
+             email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    // ===============================================================
+    // Domain Validators (must be called on both create and update)
+    // ===============================================================
+
+    function isValidUserDocument(data) {
+      let allowedFields = [
+        'savedPassports',
+        'watchlist',
+        'updatedAt',
+        'email',
+        'displayName'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, ['updatedAt']) &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time &&
+             (!('savedPassports' in data) || isValidSavedPassports(data.savedPassports)) &&
+             (!('watchlist' in data) || isValidWatchlist(data.watchlist)) &&
+             (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+             (!('displayName' in data) || data.displayName == null ||
+               (data.displayName is string && data.displayName.size() <= 120));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Owner-only single-document read (contains PII such as email).
+      allow get: if isOwner(userId);
+
+      // Explicitly deny collection queries to prevent user enumeration.
+      allow list: if false;
+
+      // Owner-only create and update, validating full merged document state.
+      allow create: if isOwner(userId) && isValidUserDocument(request.resource.data);
+      allow update: if isOwner(userId) && isValidUserDocument(request.resource.data);
+
+      // Owner-only delete.
+      allow delete: if isOwner(userId);
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

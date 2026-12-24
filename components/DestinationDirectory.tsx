@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRight, Globe2, Search, X } from "lucide-react";
+import { ArrowRight, Globe2, Search, Star, X } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
 import { iso2ToFlagEmoji } from "@/lib/countries";
 import {
   cn,
@@ -19,6 +20,8 @@ interface DestinationDirectoryProps {
   activeCategory: FilterCategory;
   onSelectCategory: (category: FilterCategory) => void;
   onExplorePassport: (iso3: string) => void;
+  grantedBy?: Record<string, string>;
+  isCombined?: boolean;
 }
 
 export function DestinationDirectory({
@@ -27,9 +30,13 @@ export function DestinationDirectory({
   activeCategory,
   onSelectCategory,
   onExplorePassport,
+  grantedBy,
+  isCombined = false,
 }: DestinationDirectoryProps) {
+  const { watchlist, toggleWatchlist } = useAuth();
   const [search, setSearch] = useState("");
   const [regionFilter, setRegionFilter] = useState("all");
+  const [watchlistOnly, setWatchlistOnly] = useState(false);
 
   const nonOwnDestinations = useMemo(
     () => destinations.filter((d) => d.category !== "own_country"),
@@ -47,6 +54,9 @@ export function DestinationDirectory({
   const filteredDestinations = useMemo(() => {
     const q = search.trim().toLowerCase();
     return nonOwnDestinations.filter((d) => {
+      if (watchlistOnly && !watchlist.includes(d.destination_iso3)) {
+        return false;
+      }
       if (activeCategory !== "all" && d.category !== activeCategory) {
         return false;
       }
@@ -61,7 +71,7 @@ export function DestinationDirectory({
         d.requirement.toLowerCase().includes(q)
       );
     });
-  }, [nonOwnDestinations, activeCategory, regionFilter, search]);
+  }, [nonOwnDestinations, activeCategory, regionFilter, search, watchlistOnly, watchlist]);
 
   const tabCounts: Record<FilterCategory, number> = {
     all: summary.total_destinations,
@@ -89,6 +99,7 @@ export function DestinationDirectory({
                 {filteredDestinations.length}
               </span>{" "}
               of {summary.total_destinations} destinations
+              {isCombined && " (best access across combined passports)"}
             </p>
           </div>
 
@@ -134,11 +145,11 @@ export function DestinationDirectory({
           </div>
         </div>
 
-        {/* Category Filter Tabs */}
+        {/* Category Filter Tabs + Watchlist Toggle */}
         <div
           role="tablist"
           aria-label="Filter destinations by visa category"
-          className="flex flex-wrap gap-2"
+          className="flex flex-wrap items-center gap-2"
         >
           <button
             type="button"
@@ -183,6 +194,28 @@ export function DestinationDirectory({
               </button>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => setWatchlistOnly((prev) => !prev)}
+            className={cn(
+              "ml-auto inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all",
+              watchlistOnly
+                ? "border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                : "border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300"
+            )}
+          >
+            <Star
+              className={cn(
+                "h-3.5 w-3.5",
+                watchlistOnly ? "fill-amber-400 text-amber-500" : "text-slate-400"
+              )}
+            />
+            <span>Watchlist</span>
+            <span className="font-mono-tabular rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
+              {watchlist.length}
+            </span>
+          </button>
         </div>
       </div>
 
@@ -190,13 +223,16 @@ export function DestinationDirectory({
       {filteredDestinations.length === 0 ? (
         <div className="px-6 py-12 text-center">
           <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-            No destinations match your current filters.
+            {watchlistOnly
+              ? "Your watchlist has no matching destinations yet."
+              : "No destinations match your current filters."}
           </p>
           <button
             type="button"
             onClick={() => {
               setSearch("");
               setRegionFilter("all");
+              setWatchlistOnly(false);
               onSelectCategory("all");
             }}
             className="mt-3 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
@@ -215,12 +251,14 @@ export function DestinationDirectory({
                   <th className="px-5 py-3">Region</th>
                   <th className="px-5 py-3">Visa Status</th>
                   <th className="px-5 py-3">Stay / Details</th>
+                  {isCombined && <th className="px-5 py-3">Best Via</th>}
                   <th className="px-5 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                 {filteredDestinations.map((dest) => {
                   const meta = VISA_CATEGORIES[dest.category];
+                  const saved = watchlist.includes(dest.destination_iso3);
                   return (
                     <tr
                       key={dest.destination_iso3}
@@ -228,6 +266,23 @@ export function DestinationDirectory({
                     >
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => void toggleWatchlist(dest.destination_iso3)}
+                            aria-label={
+                              saved
+                                ? `Remove ${dest.destination_name} from watchlist`
+                                : `Save ${dest.destination_name} to watchlist`
+                            }
+                            className="rounded-md p-1 text-slate-300 transition-colors hover:bg-amber-50 hover:text-amber-500 dark:text-slate-600 dark:hover:bg-amber-500/10"
+                          >
+                            <Star
+                              className={cn(
+                                "h-4 w-4",
+                                saved && "fill-amber-400 text-amber-500"
+                              )}
+                            />
+                          </button>
                           <span className="text-xl leading-none" aria-hidden="true">
                             {iso2ToFlagEmoji(dest.destination_iso2)}
                           </span>
@@ -262,13 +317,20 @@ export function DestinationDirectory({
                           dest.days
                         )}
                       </td>
+                      {isCombined && (
+                        <td className="px-5 py-3">
+                          <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                            {grantedBy?.[dest.destination_iso3] ?? "—"}
+                          </span>
+                        </td>
+                      )}
                       <td className="px-5 py-3 text-right">
                         <button
                           type="button"
                           onClick={() => onExplorePassport(dest.destination_iso3)}
                           className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-indigo-600 transition-colors hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-500/10"
                         >
-                          <span>Explore Passport</span>
+                          <span>Explore</span>
                           <ArrowRight className="h-3.5 w-3.5" />
                         </button>
                       </td>
@@ -283,6 +345,7 @@ export function DestinationDirectory({
           <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 md:hidden">
             {filteredDestinations.map((dest) => {
               const meta = VISA_CATEGORIES[dest.category];
+              const saved = watchlist.includes(dest.destination_iso3);
               return (
                 <div
                   key={dest.destination_iso3}
@@ -303,6 +366,19 @@ export function DestinationDirectory({
                         </div>
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => void toggleWatchlist(dest.destination_iso3)}
+                      aria-label={saved ? "Remove from watchlist" : "Add to watchlist"}
+                      className="rounded-md p-1 text-slate-400"
+                    >
+                      <Star
+                        className={cn(
+                          "h-4 w-4",
+                          saved && "fill-amber-400 text-amber-500"
+                        )}
+                      />
+                    </button>
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
@@ -316,6 +392,9 @@ export function DestinationDirectory({
                       {meta.shortLabel}
                     </span>
                     <span className="truncate text-xs text-slate-600 dark:text-slate-300">
+                      {isCombined && grantedBy?.[dest.destination_iso3]
+                        ? `via ${grantedBy[dest.destination_iso3]} · `
+                        : ""}
                       {formatRequirementDetail(
                         dest.category,
                         dest.requirement,

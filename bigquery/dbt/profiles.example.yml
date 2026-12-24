@@ -1,0 +1,11 @@
+visascope_bigquery:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('BIGQUERY_PROJECT_ID') }}"
+      dataset: "{{ env_var('BIGQUERY_DATASET', 'visascope_analytics') }}"
+      location: EU
+      threads: 4
+      timeout_seconds: 300

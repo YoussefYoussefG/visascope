@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: visascope_raw
+    description: Raw daily snapshots ingested by VisaScope /api/cron/sync
+    database: "{{ env_var('BIGQUERY_PROJECT_ID') }}"
+    schema: "{{ env_var('BIGQUERY_DATASET', 'visascope_analytics') }}"
+    tables:
+      - name: raw_passport_rankings_snapshots
+        description: Daily passport ranking snapshots (one row per passport per day)
+      - name: raw_visa_requirements_snapshots
+        description: Daily pairwise visa rules snapshots (199 x 199 matrix per day)

@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
+import { syncRankingsSnapshotToBigQuery } from "@/lib/bigquerySync";
 import { syncVisaData } from "@/lib/syncVisaData";
+import { getLivePassportRankings } from "@/lib/visaQueries";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -67,12 +69,30 @@ async function handleSync(request: NextRequest) {
 
   try {
     const summary = await syncVisaData();
+
+    // Non-blocking historical snapshot sync to Google BigQuery (if configured)
+    let bigQuery: { synced: boolean; rowsInserted?: number; table?: string; reason?: string } = {
+      synced: false,
+      reason: "Skipped",
+    };
+    try {
+      const rankingsData = await getLivePassportRankings();
+      bigQuery = await syncRankingsSnapshotToBigQuery(rankingsData.rankings);
+    } catch (bqErr) {
+      const bqMessage =
+        bqErr instanceof Error ? bqErr.message : "Unknown BigQuery sync error";
+      console.warn("[cron/sync] BigQuery snapshot sync warning:", bqMessage);
+      bigQuery = { synced: false, reason: bqMessage };
+    }
+
     revalidatePath("/");
     revalidatePath("/ranking");
+    revalidatePath("/analytics");
 
     return NextResponse.json({
       ok: true,
       ...summary,
+      bigQuery,
     });
   } catch (error) {
     const message =

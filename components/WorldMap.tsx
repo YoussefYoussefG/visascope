@@ -23,6 +23,7 @@ interface WorldMapProps {
   destinations: VisaDestinationItem[];
   activeCategory: FilterCategory;
   onSelectCountry: (iso3: string) => void;
+  grantedBy?: Record<string, string>;
 }
 
 interface TooltipState {
@@ -34,6 +35,7 @@ interface TooltipState {
   category: VisaCategory | "unknown";
   detail: string;
   clickable: boolean;
+  grantedVia?: string;
 }
 
 interface GeoFeature {
@@ -60,6 +62,7 @@ export function WorldMap({
   destinations,
   activeCategory,
   onSelectCountry,
+  grantedBy,
 }: WorldMapProps) {
   const { theme } = useTheme();
   const isDark = theme === "dark";
@@ -253,6 +256,7 @@ export function WorldMap({
                       category,
                       detail,
                       clickable,
+                      grantedVia: iso3 && grantedBy ? grantedBy[iso3] : undefined,
                     };
 
                     return (
@@ -341,6 +345,11 @@ export function WorldMap({
             <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
               {tooltip.detail}
             </p>
+            {tooltip.grantedVia && (
+              <p className="mt-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                Best access via {tooltip.grantedVia} passport
+              </p>
+            )}
             {tooltip.clickable && tooltip.iso3 !== passportIso3 && (
               <p className="mt-1 text-[10px] font-medium text-indigo-600 dark:text-indigo-400">
                 Click to explore {tooltip.name} passport

@@ -1,12 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Clock, Database, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertCircle,
+  Bookmark,
+  Clock,
+  Database,
+  Layers,
+  Loader2,
+  Plus,
+  X,
+} from "lucide-react";
+import { AiVisaAdvisor } from "@/components/AiVisaAdvisor";
+import { useAuth } from "@/components/AuthProvider";
 import { DestinationDirectory } from "@/components/DestinationDirectory";
 import { KpiSummaryBar } from "@/components/KpiSummaryBar";
 import { PassportCombobox } from "@/components/PassportCombobox";
 import { WorldMap } from "@/components/WorldMap";
 import { iso2ToFlagEmoji } from "@/lib/countries";
+import { combineExplorerDatasets } from "@/lib/passportCombiner";
 import { formatTimestamp } from "@/lib/utils";
 import type { CountryRow, ExplorerData, VisaCategory } from "@/types/database";
 
@@ -18,7 +30,14 @@ interface ExplorerClientProps {
 }
 
 export function ExplorerClient({ countries, initialData }: ExplorerClientProps) {
+  const { watchlist, savedPassports, addSavedPassport, removeSavedPassport } =
+    useAuth();
+
   const [data, setData] = useState<ExplorerData>(initialData);
+  const [secondaryDatasets, setSecondaryDatasets] = useState<ExplorerData[]>([]);
+  const [combiningCode, setCombiningCode] = useState("");
+  const [combiningLoading, setCombiningLoading] = useState(false);
+
   const [activeCategory, setActiveCategory] = useState<FilterCategory>("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,9 +67,11 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
         }
         const nextData = (await res.json()) as ExplorerData;
         setData(nextData);
+        setSecondaryDatasets((prev) =>
+          prev.filter((d) => d.passport.iso3 !== nextData.passport.iso3)
+        );
         setActiveCategory("all");
 
-        // Keep URL synchronized without triggering a full page reload
         const url = new URL(window.location.href);
         url.searchParams.set("passport", code);
         window.history.replaceState({}, "", url.toString());
@@ -68,11 +89,49 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
     [data.passport.iso3, error]
   );
 
+  const handleAddCombinedPassport = useCallback(
+    async (iso3: string) => {
+      const code = iso3.trim().toUpperCase();
+      if (!code || code === data.passport.iso3) return;
+      if (secondaryDatasets.some((d) => d.passport.iso3 === code)) return;
+      if (secondaryDatasets.length >= 2) return;
+
+      setCombiningLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(`/api/visa/${encodeURIComponent(code)}`);
+        if (!res.ok) throw new Error(`Failed to load passport ${code}`);
+        const extra = (await res.json()) as ExplorerData;
+        setSecondaryDatasets((prev) => [...prev, extra]);
+        setCombiningCode("");
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Could not combine passport."
+        );
+      } finally {
+        setCombiningLoading(false);
+      }
+    },
+    [data.passport.iso3, secondaryDatasets]
+  );
+
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
     };
   }, []);
+
+  const isCombined = secondaryDatasets.length > 0;
+  const combinedView = useMemo(() => {
+    if (!isCombined) return null;
+    return combineExplorerDatasets([data, ...secondaryDatasets]);
+  }, [isCombined, data, secondaryDatasets]);
+
+  const activeData = combinedView ?? data;
+  const isPrimarySaved = savedPassports.includes(data.passport.iso3);
+  const combinedLabels = isCombined
+    ? [data.passport.iso3, ...secondaryDatasets.map((d) => d.passport.iso3)]
+    : [data.passport.iso3];
 
   return (
     <div className="space-y-6">
@@ -82,27 +141,53 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
           <div className="max-w-2xl space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
-                <span aria-hidden="true">{iso2ToFlagEmoji(data.passport.iso2)}</span>
+                <span aria-hidden="true">
+                  {iso2ToFlagEmoji(data.passport.iso2)}
+                </span>
                 {data.passport.name} Passport
               </span>
+
+              <button
+                type="button"
+                onClick={() =>
+                  void (isPrimarySaved
+                    ? removeSavedPassport(data.passport.iso3)
+                    : addSavedPassport(data.passport.iso3))
+                }
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-indigo-300"
+              >
+                <Bookmark
+                  className={
+                    isPrimarySaved
+                      ? "h-3 w-3 fill-indigo-500 text-indigo-500"
+                      : "h-3 w-3"
+                  }
+                />
+                {isPrimarySaved ? "Saved" : "Save"}
+              </button>
+
               <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                 <Clock className="h-3.5 w-3.5" />
                 Updated {formatTimestamp(data.lastUpdated)}
               </span>
-              {loading && (
+
+              {(loading || combiningLoading) && (
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   Loading…
                 </span>
               )}
             </div>
+
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
               Global Visa Requirements Explorer
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Select any passport to instantly visualize visa-free access, visas on arrival, e-Visas, and embassy requirements across{" "}
+              Select any passport — or combine dual passports — to visualize
+              visa-free access, visas on arrival, e-Visas, and embassy rules
+              across{" "}
               <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {data.summary.total_destinations}
+                {activeData.summary.total_destinations}
               </span>{" "}
               destinations worldwide.
             </p>
@@ -118,11 +203,84 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
           </div>
         </div>
 
+        {/* Dual / Multi-Passport Combiner Strip */}
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <Layers className="h-3.5 w-3.5 text-indigo-500" />
+            Dual-Passport Mode:
+          </span>
+
+          <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+            {iso2ToFlagEmoji(data.passport.iso2)} {data.passport.iso3}
+          </span>
+
+          {secondaryDatasets.map((extra) => (
+            <span
+              key={extra.passport.iso3}
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300"
+            >
+              {iso2ToFlagEmoji(extra.passport.iso2)} {extra.passport.iso3}
+              <button
+                type="button"
+                aria-label={`Remove ${extra.passport.name}`}
+                onClick={() =>
+                  setSecondaryDatasets((prev) =>
+                    prev.filter((d) => d.passport.iso3 !== extra.passport.iso3)
+                  )
+                }
+                className="ml-0.5 rounded-full hover:bg-emerald-200/70 dark:hover:bg-emerald-500/30"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+
+          {secondaryDatasets.length < 2 && (
+            <div className="inline-flex items-center gap-1">
+              <select
+                value={combiningCode}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCombiningCode(val);
+                  if (val) void handleAddCombinedPassport(val);
+                }}
+                disabled={combiningLoading}
+                aria-label="Add another passport to combine"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <option value="">+ Add 2nd passport…</option>
+                {countries
+                  .filter(
+                    (c) =>
+                      c.iso3 !== data.passport.iso3 &&
+                      !secondaryDatasets.some((d) => d.passport.iso3 === c.iso3)
+                  )
+                  .map((c) => (
+                    <option key={c.iso3} value={c.iso3}>
+                      {c.name} ({c.iso3})
+                    </option>
+                  ))}
+              </select>
+              {combiningLoading && (
+                <Plus className="h-3.5 w-3.5 animate-pulse text-indigo-500" />
+              )}
+            </div>
+          )}
+
+          {combinedView && (
+            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 font-mono-tabular text-[11px] font-bold text-white">
+              +{combinedView.unlockedCount} unlocked vs {data.passport.iso3}
+            </span>
+          )}
+        </div>
+
         {data.dataSource === "fallback" && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
             <Database className="h-3.5 w-3.5 shrink-0" />
             <span>
-              <strong>Preview mode:</strong> Supabase environment variables are not configured yet, so live data is served directly from the Passport Index GitHub CSV. See <code className="rounded bg-amber-100 px-1 py-0.5 font-mono dark:bg-amber-900/50">README.md</code> to connect Supabase.
+              <strong>Preview mode:</strong> Supabase environment variables are
+              not configured yet, so live data is served directly from the
+              Passport Index GitHub CSV.
             </span>
           </div>
         )}
@@ -137,9 +295,9 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
 
       {/* KPI Summary Bar */}
       <KpiSummaryBar
-        ranking={data.ranking}
-        totalPassports={data.totalPassports}
-        summary={data.summary}
+        ranking={activeData.ranking}
+        totalPassports={activeData.totalPassports}
+        summary={activeData.summary}
         activeCategory={activeCategory}
         onSelectCategory={setActiveCategory}
       />
@@ -147,21 +305,31 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
       {/* Interactive World Map */}
       <WorldMap
         passportIso3={data.passport.iso3}
-        destinations={data.destinations}
+        destinations={activeData.destinations}
         activeCategory={activeCategory}
         onSelectCountry={handleSelectPassport}
+        grantedBy={combinedView?.grantedBy}
       />
 
       {/* Searchable & Filterable Destination Directory */}
       <DestinationDirectory
-        destinations={data.destinations}
-        summary={data.summary}
+        destinations={activeData.destinations}
+        summary={activeData.summary}
         activeCategory={activeCategory}
         onSelectCategory={setActiveCategory}
         onExplorePassport={(iso3) => {
           void handleSelectPassport(iso3);
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
+        grantedBy={combinedView?.grantedBy}
+        isCombined={isCombined}
+      />
+
+      {/* Floating AI Visa & Trip Advisor */}
+      <AiVisaAdvisor
+        explorerData={activeData}
+        watchlist={watchlist}
+        combinedLabels={combinedLabels}
       />
     </div>
   );

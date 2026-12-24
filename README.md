@@ -1,53 +1,26 @@
 # VisaScope — Global Visa Requirements & Live Passport Ranking Platform
 
-A modern, full-stack MVP built with **Next.js 15 (App Router, TypeScript)**, **Tailwind CSS v4**, **`react-simple-maps`**, and **Supabase (PostgreSQL)**. Select any passport to visualize visa requirements across 199 countries on an interactive world map, browse a searchable destination directory, and explore the dynamically calculated **Live Passport Ranking** leaderboard.
+A modern, full-stack platform built with **Next.js 15 (App Router, TypeScript)**, **Tailwind CSS v4**, **`react-simple-maps`**, **Supabase (PostgreSQL)**, **Firebase (Auth, Firestore & AI Logic)**, and **Google BigQuery / dbt Analytics (Data Agent Kit)**.
 
-## Tech Stack
+## Features
 
-- **Framework:** Next.js 15 (App Router, React 19, TypeScript)
-- **Styling:** Tailwind CSS v4 with Dark/Light mode support & `lucide-react` icons
-- **Interactive Map:** `react-simple-maps` v5 + local `world-atlas/countries-110m.json` TopoJSON
-- **Database:** Supabase (PostgreSQL) via `@supabase/supabase-js` & `@supabase/ssr`
-- **Data Source:** [Passport Index Dataset](https://github.com/ilyankou/passport-index-dataset) (`passport-index-tidy-iso3.csv`)
-- **Automated Sync:** Protected `/api/cron/sync` endpoint + Vercel Cron (`vercel.json`)
+- **Interactive Visa Explorer (`/`)**: Equal Earth world map, searchable passport combobox, KPI filter bar, and destination directory across 199 passports and 39,601 visa pairs.
+- **Dual/Multi-Passport Combiner**: Combine up to 3 passports directly on the Explorer map to see the most permissive entry rule per destination and how many extra countries are unlocked.
+- **Live Passport Ranking (`/ranking`)**: Dynamically calculated leaderboard from Supabase's `live_passport_rankings` view (`DENSE_RANK()`) with search, region filters, sorting, and click-through to the map.
+- **Global Mobility & Openness Analytics (`/analytics`)**: Regional mobility charts, Passport vs. Passport head-to-head comparator, Destination Openness Index (most welcoming countries), and Data Quality / BigQuery pipeline monitor.
+- **Firebase Travel Hub (Auth + Firestore)**: Google & Email Sign-In, Saved Passports, and Trip Watchlist synced via Cloud Firestore (`users/{uid}`) with owner-only [`firestore.rules`](./firestore.rules) and seamless `localStorage` fallback when Firebase isn't configured yet.
+- **Ask VisaScope AI (Firebase AI Logic)**: Streaming Gemini visa & travel advisor (`gemini-4-hydrogen`, configurable via `NEXT_PUBLIC_FIREBASE_AI_MODEL`) grounded in your active passport(s) and watchlist, with an instant local dataset analyzer fallback.
+- **BigQuery Historical Warehouse & dbt Pipeline**: Partitioned/clustered SQL schema ([`bigquery/schema.sql`](./bigquery/schema.sql)), dbt-BigQuery staging & mart models ([`bigquery/dbt/`](./bigquery/dbt)), and non-blocking snapshot streaming from `/api/cron/sync`.
 
 ---
 
-## Project Structure
+## Tech Stack
 
-```text
-├── app/
-│   ├── api/
-│   │   ├── cron/sync/route.ts       # Protected daily sync endpoint (CRON_SECRET)
-│   │   └── visa/[passport]/route.ts # JSON API for passport exploration
-│   ├── ranking/page.tsx             # Live Passport Ranking leaderboard
-│   ├── globals.css
-│   ├── layout.tsx
-│   └── page.tsx                     # Interactive Visa Explorer (/)
-├── components/
-│   ├── DestinationDirectory.tsx     # Searchable & filterable destination table/cards
-│   ├── ExplorerClient.tsx           # Client state & URL sync for Explorer
-│   ├── KpiSummaryBar.tsx            # Global Rank + 4 category KPI cards
-│   ├── Navbar.tsx                   # Sticky header + dark mode toggle
-│   ├── PassportCombobox.tsx         # Accessible searchable passport selector
-│   ├── RankingTable.tsx             # Sortable leaderboard with stacked mobility bar
-│   ├── ThemeProvider.tsx
-│   └── WorldMap.tsx                 # Interactive Equal Earth choropleth map + tooltip
-├── lib/
-│   ├── countries.ts                 # ISO3 <-> ISO2 <-> Numeric TopoJSON mapping
-│   ├── supabase.ts                  # Browser, SSR, Public & Admin Supabase clients
-│   ├── syncVisaData.ts              # CSV fetcher, normalizer & batched upsert service
-│   ├── utils.ts                     # Category metadata, formatting, cn()
-│   └── visaQueries.ts               # Supabase queries with CSV fallback preview mode
-├── scripts/
-│   └── seed.ts                      # One-command local database seed script
-├── supabase/
-│   └── schema.sql                   # Tables, indexes, RLS & live_passport_rankings view
-├── types/
-│   └── database.ts                  # Strict TypeScript schema & API types
-├── .env.example
-└── vercel.json                      # Daily Vercel Cron configuration (03:00 UTC)
-```
+- **Frontend:** Next.js 15, React 19, TypeScript, Tailwind CSS v4, `lucide-react`, `react-simple-maps` v5
+- **Operational DB:** Supabase (PostgreSQL) via `@supabase/supabase-js` & `@supabase/ssr`
+- **Identity, Sync & AI:** Firebase Auth, Cloud Firestore (`firestore.rules`), Firebase AI Logic (`firebase/ai`), optional App Check
+- **Analytics Warehouse:** Google BigQuery (`bigquery/schema.sql`), dbt-BigQuery (`bigquery/dbt/`), RS256 streaming helper (`lib/bigquerySync.ts`)
+- **Data Source:** [Passport Index Dataset](https://github.com/ilyankou/passport-index-dataset) (`passport-index-tidy-iso3.csv`)
 
 ---
 
@@ -59,77 +32,53 @@ A modern, full-stack MVP built with **Next.js 15 (App Router, TypeScript)**, **T
 npm install
 ```
 
-### 2. Configure Supabase Database
+### 2. Configure Environment Variables
 
-1. Create a new Supabase project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor** in your Supabase Dashboard.
-3. Copy and execute the full contents of [`supabase/schema.sql`](./supabase/schema.sql).
-
-This creates:
-- `public.countries`
-- `public.visa_requirements` (with unique constraint on `(passport_iso3, destination_iso3)` and performance indexes)
-- Row Level Security policies allowing public read-only `SELECT`
-- `public.live_passport_rankings` SQL View using `DENSE_RANK() OVER (ORDER BY (visa_free_count + visa_on_arrival_count) DESC, visa_free_count DESC)`
-
-### 3. Configure Environment Variables
-
-Copy `.env.example` to `.env.local` and fill in your credentials:
+Copy `.env.example` to `.env.local`:
 
 ```bash
 cp .env.example .env.local
 ```
 
+Required for Supabase live data:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-or-publishable-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 CRON_SECRET=your-long-random-secret
 ```
 
-> **Note:** If you start the app before connecting Supabase, it automatically runs in **Preview Mode** using the live GitHub CSV dataset so you can immediately explore the UI.
+### 3. Run Supabase Schema & Seed
 
-### 4. Seed the Database
-
-Populate `countries` and `visa_requirements` (~39,600 rows across 199 passports) in one command:
+Execute [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL Editor, then run:
 
 ```bash
 npm run seed
 ```
 
-### 5. Run the Development Server
+### 4. Optional: Enable Firebase (Auth, Firestore & AI Logic)
 
-```bash
-npm run dev
-```
+1. Create a Firebase project at [console.firebase.google.com](https://console.firebase.google.com).
+2. Enable **Authentication** (Google & Email/Password), **Cloud Firestore**, and **AI Logic (Gemini Developer API)**.
+3. Add your production domain (and `localhost`) under **Authentication → Settings → Authorized domains**.
+4. Deploy the owner-only security rules:
+   ```bash
+   npx firebase-tools deploy --only firestore:rules
+   ```
+5. Add the `NEXT_PUBLIC_FIREBASE_*` variables from `.env.example` to `.env.local` and Vercel.
+6. *(Recommended for production)* Enable **Firebase App Check** (reCAPTCHA Enterprise) and set `NEXT_PUBLIC_FIREBASE_RECAPTCHA_SITE_KEY`.
 
-Visit [http://localhost:3000](http://localhost:3000) for the Visa Explorer and [http://localhost:3000/ranking](http://localhost:3000/ranking) for the Live Passport Ranking.
+### 5. Optional: Enable BigQuery Historical Warehouse & dbt
 
----
-
-## Automated Daily Sync (Vercel Cron)
-
-`vercel.json` is pre-configured to trigger `/api/cron/sync` once daily at **03:00 UTC**:
-
-```json
-{
-  "crons": [
-    {
-      "path": "/api/cron/sync",
-      "schedule": "0 3 * * *"
-    }
-  ]
-}
-```
-
-When deploying to Vercel:
-1. Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `CRON_SECRET` to your Vercel project's **Environment Variables**.
-2. Vercel automatically sends `Authorization: Bearer <CRON_SECRET>` when invoking scheduled cron routes.
-3. To trigger a manual sync at any time:
-
-```bash
-curl -X POST https://your-domain.com/api/cron/sync \
-  -H "Authorization: Bearer YOUR_CRON_SECRET"
-```
+1. Execute [`bigquery/schema.sql`](./bigquery/schema.sql) in the BigQuery Console.
+2. Add `BIGQUERY_PROJECT_ID`, `BIGQUERY_DATASET`, and single-line `GOOGLE_APPLICATION_CREDENTIALS_JSON` to Vercel Environment Variables.
+3. Every daily run of `/api/cron/sync` will automatically stream a ranking snapshot into `raw_passport_rankings_snapshots`.
+4. To run dbt transformations locally:
+   ```bash
+   cd bigquery/dbt
+   cp profiles.example.yml profiles.yml
+   dbt compile && dbt test
+   ```
 
 ---
 
@@ -137,7 +86,7 @@ curl -X POST https://your-domain.com/api/cron/sync \
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start Next.js development server (Turbopack) |
+| `npm run dev` | Start Next.js dev server (Turbopack) |
 | `npm run build` | Type-check and build production bundle |
 | `npm run start` | Start production server |
 | `npm run lint` | Run ESLint checks |

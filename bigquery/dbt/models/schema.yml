@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: stg_visa_requirements
+    description: Cleaned and deduplicated pairwise visa rules for the last 90 days.
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: passport_iso3
+        tests: [not_null]
+      - name: destination_iso3
+        tests: [not_null]
+      - name: category
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['visa_free', 'visa_on_arrival', 'e_visa', 'visa_required', 'own_country']
+
+  - name: mart_passport_rank_trends
+    description: Daily partitioned passport rankings with day-over-day rank and mobility deltas.
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: passport_iso3
+        tests: [not_null]
+      - name: rank
+        tests: [not_null]
+      - name: mobility_score
+        tests: [not_null]
+
+  - name: mart_destination_openness
+    description: Latest inbound destination openness ranking across all countries.
+    columns:
+      - name: destination_iso3
+        tests: [not_null, unique]
+      - name: welcoming_score
+        tests: [not_null]
+      - name: openness_rank
+        tests: [not_null]
