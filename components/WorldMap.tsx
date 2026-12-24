@@ -1,0 +1,376 @@
+"use client";
+
+import { useMemo, useRef, useState, type ComponentProps } from "react";
+import {
+  ComposableMap,
+  Geographies,
+  Geography,
+  Graticule,
+  Sphere,
+  ZoomableGroup,
+} from "react-simple-maps";
+import { Minus, Plus, RotateCcw } from "lucide-react";
+import worldAtlas from "world-atlas/countries-110m.json";
+import { useTheme } from "@/components/ThemeProvider";
+import { getCountryMeta, iso2ToFlagEmoji, numericIdToIso3 } from "@/lib/countries";
+import { cn, formatRequirementDetail, VISA_CATEGORIES } from "@/lib/utils";
+import type { VisaCategory, VisaDestinationItem } from "@/types/database";
+
+type FilterCategory = "all" | Exclude<VisaCategory, "own_country">;
+
+interface WorldMapProps {
+  passportIso3: string;
+  destinations: VisaDestinationItem[];
+  activeCategory: FilterCategory;
+  onSelectCountry: (iso3: string) => void;
+}
+
+interface TooltipState {
+  x: number;
+  y: number;
+  iso3: string;
+  iso2: string | null;
+  name: string;
+  category: VisaCategory | "unknown";
+  detail: string;
+  clickable: boolean;
+}
+
+interface GeoFeature {
+  rsmKey: string;
+  id?: string | number;
+  properties?: { name?: string };
+}
+
+const DEFAULT_CENTER: [number, number] = [12, 18];
+const DEFAULT_ZOOM = 1;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 6;
+
+const LEGEND_ITEMS: Array<{ key: VisaCategory; label: string }> = [
+  { key: "own_country", label: "Selected Passport" },
+  { key: "visa_free", label: "Visa-Free" },
+  { key: "visa_on_arrival", label: "Visa on Arrival" },
+  { key: "e_visa", label: "e-Visa / eTA" },
+  { key: "visa_required", label: "Visa Required" },
+];
+
+export function WorldMap({
+  passportIso3,
+  destinations,
+  activeCategory,
+  onSelectCountry,
+}: WorldMapProps) {
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  const [center, setCenter] = useState<[number, number]>(DEFAULT_CENTER);
+  const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
+  const [hoveredIso3, setHoveredIso3] = useState<string | null>(null);
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+
+  const destinationMap = useMemo(() => {
+    const map = new Map<string, VisaDestinationItem>();
+    for (const item of destinations) {
+      map.set(item.destination_iso3, item);
+    }
+    return map;
+  }, [destinations]);
+
+  const strokeColor = isDark ? "#0f172a" : "#ffffff";
+  const oceanFill = isDark ? "#0b1220" : "#f1f5f9";
+  const graticuleStroke = isDark ? "#1e293b" : "#e2e8f0";
+  const unmappedFill = isDark ? "#334155" : "#cbd5e1";
+
+  function getFillColor(iso3: string | null, category: VisaCategory | "unknown", isHovered: boolean) {
+    if (!iso3 || category === "unknown") {
+      return isHovered ? (isDark ? "#475569" : "#94a3b8") : unmappedFill;
+    }
+
+    const meta = VISA_CATEGORIES[category];
+    if (iso3 === passportIso3 || category === "own_country") {
+      return isHovered ? VISA_CATEGORIES.own_country.hoverHex : VISA_CATEGORIES.own_country.hex;
+    }
+
+    if (activeCategory !== "all" && category !== activeCategory) {
+      return isDark ? "#1e293b" : "#e2e8f0";
+    }
+
+    return isHovered ? meta.hoverHex : meta.hex;
+  }
+
+  function updateTooltipPosition(event: React.MouseEvent<SVGPathElement>, base: Omit<TooltipState, "x" | "y">) {
+    const rect = wrapperRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const rawX = event.clientX - rect.left;
+    const rawY = event.clientY - rect.top;
+    const tooltipWidth = 230;
+    const tooltipHeight = 104;
+
+    const clampedX = Math.max(
+      12,
+      Math.min(rawX + 14, rect.width - tooltipWidth - 12)
+    );
+    const clampedY =
+      rawY > rect.height - tooltipHeight - 20
+        ? Math.max(12, rawY - tooltipHeight - 12)
+        : Math.max(12, rawY + 14);
+
+    setTooltip({
+      ...base,
+      x: clampedX,
+      y: clampedY,
+    });
+  }
+
+  function handleZoomIn() {
+    setZoom((prev) => Math.min(Number((prev * 1.4).toFixed(2)), MAX_ZOOM));
+  }
+
+  function handleZoomOut() {
+    setZoom((prev) => Math.max(Number((prev / 1.4).toFixed(2)), MIN_ZOOM));
+  }
+
+  function handleReset() {
+    setCenter(DEFAULT_CENTER);
+    setZoom(DEFAULT_ZOOM);
+  }
+
+  return (
+    <section
+      aria-label="Interactive global visa map"
+      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-4 py-3 sm:px-5 dark:border-slate-800">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900 sm:text-base dark:text-white">
+            Global Visa Access Map
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Hover for entry rules &middot; Click any country to switch passport &middot; Scroll or drag to zoom
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleZoomIn}
+            aria-label="Zoom in"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleZoomOut}
+            aria-label="Zoom out"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+          >
+            <Minus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            aria-label="Reset map view"
+            className="flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Reset</span>
+          </button>
+        </div>
+      </div>
+
+      <div
+        ref={wrapperRef}
+        className="relative w-full overflow-hidden bg-slate-100 dark:bg-[#0b1220]"
+        style={{ aspectRatio: "16 / 8.5", minHeight: "290px", maxHeight: "560px" }}
+      >
+        <ComposableMap
+          projection="geoEqualEarth"
+          projectionConfig={{ scale: 162, center: [0, 10] }}
+          width={900}
+          height={470}
+          className="h-full w-full select-none"
+        >
+          <ZoomableGroup
+            center={center}
+            zoom={zoom}
+            minZoom={MIN_ZOOM}
+            maxZoom={MAX_ZOOM}
+            onMoveEnd={({ coordinates, zoom: nextZoom }) => {
+              if (coordinates) {
+                setCenter(coordinates);
+              }
+              if (typeof nextZoom === "number") {
+                setZoom(nextZoom);
+              }
+            }}
+          >
+            <Sphere
+              id="visa-map-sphere"
+              fill={oceanFill}
+              stroke={graticuleStroke}
+              strokeWidth={0.5}
+            />
+            <Graticule stroke={graticuleStroke} strokeWidth={0.35} />
+            <Geographies
+              geography={
+                worldAtlas as unknown as ComponentProps<typeof Geographies>["geography"]
+              }
+            >
+              {({ geographies }) =>
+                (geographies as GeoFeature[])
+                  .filter((geo) => String(geo.id ?? "") !== "010") // Exclude Antarctica
+                  .map((geo) => {
+                    const geoName = geo.properties?.name ?? "Unknown territory";
+                    const iso3 = numericIdToIso3(geo.id, geoName);
+                    const dest = iso3 ? destinationMap.get(iso3) : undefined;
+                    const meta = iso3 ? getCountryMeta(iso3) : null;
+
+                    const category: VisaCategory | "unknown" =
+                      iso3 === passportIso3
+                        ? "own_country"
+                        : dest?.category ?? "unknown";
+
+                    const isHovered = Boolean(iso3 && hoveredIso3 === iso3);
+                    const fill = getFillColor(iso3, category, isHovered);
+
+                    const displayName = dest?.destination_name ?? meta?.name ?? geoName;
+                    const displayIso2 = dest?.destination_iso2 ?? meta?.iso2 ?? null;
+                    const detail = dest
+                      ? formatRequirementDetail(dest.category, dest.requirement, dest.days)
+                      : category === "own_country"
+                        ? "Home passport country"
+                        : "Data unavailable";
+
+                    const clickable = Boolean(iso3 && (dest || iso3 === passportIso3));
+
+                    const tooltipPayload = {
+                      iso3: iso3 ?? "—",
+                      iso2: displayIso2,
+                      name: displayName,
+                      category,
+                      detail,
+                      clickable,
+                    };
+
+                    return (
+                      <Geography
+                        key={geo.rsmKey}
+                        geography={geo as never}
+                        fill={fill}
+                        stroke={isHovered ? (isDark ? "#f8fafc" : "#0f172a") : strokeColor}
+                        strokeWidth={isHovered ? 0.9 : 0.45}
+                        tabIndex={clickable ? 0 : -1}
+                        className={cn(
+                          "outline-none transition-[fill,stroke] duration-150",
+                          clickable ? "cursor-pointer" : "cursor-default"
+                        )}
+                        onMouseEnter={(e) => {
+                          setHoveredIso3(iso3);
+                          updateTooltipPosition(e, tooltipPayload);
+                        }}
+                        onMouseMove={(e) => {
+                          updateTooltipPosition(e, tooltipPayload);
+                        }}
+                        onMouseLeave={() => {
+                          setHoveredIso3(null);
+                          setTooltip(null);
+                        }}
+                        onClick={() => {
+                          if (iso3 && dest && iso3 !== passportIso3) {
+                            setTooltip(null);
+                            onSelectCountry(iso3);
+                          }
+                        }}
+                      />
+                    );
+                  })
+              }
+            </Geographies>
+          </ZoomableGroup>
+        </ComposableMap>
+
+        {tooltip && (
+          <div
+            role="tooltip"
+            style={{
+              left: `${tooltip.x}px`,
+              top: `${tooltip.y}px`,
+            }}
+            className="pointer-events-none absolute z-30 w-56 rounded-xl border border-slate-200/90 bg-white/95 p-3 shadow-lg backdrop-blur-sm dark:border-slate-700/90 dark:bg-slate-900/95"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="text-lg leading-none" aria-hidden="true">
+                  {iso2ToFlagEmoji(tooltip.iso2)}
+                </span>
+                <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                  {tooltip.name}
+                </span>
+              </div>
+              <span className="font-mono text-[10px] font-medium text-slate-400">
+                {tooltip.iso3}
+              </span>
+            </div>
+
+            <div className="mt-2 flex items-center gap-2">
+              {tooltip.category === "unknown" ? (
+                <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  No data
+                </span>
+              ) : (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold",
+                    VISA_CATEGORIES[tooltip.category].badgeClass
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      VISA_CATEGORIES[tooltip.category].dotClass
+                    )}
+                  />
+                  {VISA_CATEGORIES[tooltip.category].label}
+                </span>
+              )}
+            </div>
+
+            <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
+              {tooltip.detail}
+            </p>
+            {tooltip.clickable && tooltip.iso3 !== passportIso3 && (
+              <p className="mt-1 text-[10px] font-medium text-indigo-600 dark:text-indigo-400">
+                Click to explore {tooltip.name} passport
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Legend Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/70 px-4 py-2.5 sm:px-5 dark:border-slate-800 dark:bg-slate-900/60">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          {LEGEND_ITEMS.map(({ key, label }) => (
+            <span
+              key={key}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300"
+            >
+              <span
+                className="h-2.5 w-2.5 rounded-sm"
+                style={{ backgroundColor: VISA_CATEGORIES[key].hex }}
+                aria-hidden="true"
+              />
+              {label}
+            </span>
+          ))}
+        </div>
+        <span className="font-mono-tabular text-[11px] text-slate-400">
+          Zoom: {zoom.toFixed(1)}x
+        </span>
+      </div>
+    </section>
+  );
+}

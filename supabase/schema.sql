@@ -1,0 +1,113 @@
+-- =============================================================================
+-- Global Visa Requirements & Live Passport Ranking Platform
+-- Supabase PostgreSQL Schema
+-- =============================================================================
+
+-- 1. Countries Table
+CREATE TABLE IF NOT EXISTS public.countries (
+  iso3 TEXT PRIMARY KEY,
+  iso2 TEXT,
+  name TEXT NOT NULL,
+  region TEXT
+);
+
+COMMENT ON TABLE public.countries IS 'ISO 3166-1 country directory used for passports and destinations.';
+
+-- 2. Visa Requirements Table
+CREATE TABLE IF NOT EXISTS public.visa_requirements (
+  id BIGSERIAL PRIMARY KEY,
+  passport_iso3 TEXT NOT NULL REFERENCES public.countries (iso3) ON DELETE CASCADE,
+  destination_iso3 TEXT NOT NULL REFERENCES public.countries (iso3) ON DELETE CASCADE,
+  requirement TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (
+    category IN (
+      'visa_free',
+      'visa_on_arrival',
+      'e_visa',
+      'visa_required',
+      'own_country'
+    )
+  ),
+  days INTEGER,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT visa_requirements_passport_destination_unique UNIQUE (passport_iso3, destination_iso3)
+);
+
+COMMENT ON TABLE public.visa_requirements IS 'Pairwise visa requirements from passport_iso3 to destination_iso3.';
+
+-- Performance Indexes
+CREATE INDEX IF NOT EXISTS idx_visa_requirements_passport_iso3
+  ON public.visa_requirements (passport_iso3);
+
+CREATE INDEX IF NOT EXISTS idx_visa_requirements_destination_iso3
+  ON public.visa_requirements (destination_iso3);
+
+CREATE INDEX IF NOT EXISTS idx_visa_requirements_category
+  ON public.visa_requirements (category);
+
+CREATE INDEX IF NOT EXISTS idx_visa_requirements_passport_category
+  ON public.visa_requirements (passport_iso3, category);
+
+-- 3. Row Level Security (RLS)
+ALTER TABLE public.countries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.visa_requirements ENABLE ROW LEVEL SECURITY;
+
+-- Public read-only access for anonymous and authenticated users.
+-- Writes are performed exclusively via SUPABASE_SERVICE_ROLE_KEY (bypasses RLS).
+DROP POLICY IF EXISTS "Allow public read access on countries" ON public.countries;
+CREATE POLICY "Allow public read access on countries"
+  ON public.countries
+  FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Allow public read access on visa_requirements" ON public.visa_requirements;
+CREATE POLICY "Allow public read access on visa_requirements"
+  ON public.visa_requirements
+  FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+-- 4. Live Passport Rankings SQL View
+CREATE OR REPLACE VIEW public.live_passport_rankings
+WITH (security_invoker = true) AS
+WITH aggregated AS (
+  SELECT
+    vr.passport_iso3,
+    c.iso2,
+    c.name AS country_name,
+    c.region,
+    COUNT(*) FILTER (WHERE vr.category = 'visa_free')::INTEGER AS visa_free_count,
+    COUNT(*) FILTER (WHERE vr.category = 'visa_on_arrival')::INTEGER AS visa_on_arrival_count,
+    COUNT(*) FILTER (WHERE vr.category = 'e_visa')::INTEGER AS e_visa_count,
+    COUNT(*) FILTER (WHERE vr.category = 'visa_required')::INTEGER AS visa_required_count,
+    MAX(vr.updated_at) AS last_updated
+  FROM public.visa_requirements vr
+  INNER JOIN public.countries c
+    ON c.iso3 = vr.passport_iso3
+  GROUP BY
+    vr.passport_iso3,
+    c.iso2,
+    c.name,
+    c.region
+)
+SELECT
+  DENSE_RANK() OVER (
+    ORDER BY (visa_free_count + visa_on_arrival_count) DESC, visa_free_count DESC
+  )::INTEGER AS rank,
+  passport_iso3,
+  iso2,
+  country_name,
+  region,
+  visa_free_count,
+  visa_on_arrival_count,
+  e_visa_count,
+  visa_required_count,
+  (visa_free_count + visa_on_arrival_count)::INTEGER AS mobility_score,
+  last_updated
+FROM aggregated
+ORDER BY
+  rank ASC,
+  country_name ASC;
+
+GRANT SELECT ON public.live_passport_rankings TO anon, authenticated;

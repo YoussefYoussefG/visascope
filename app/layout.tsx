@@ -1,0 +1,81 @@
+import type { Metadata } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
+import { Navbar } from "@/components/Navbar";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "VisaScope — Global Visa Requirements & Live Passport Ranking",
+  description:
+    "Explore real-time visa requirements for 199 passports on an interactive world map and track the dynamically calculated Global Passport Ranking.",
+};
+
+const themeInitScript = `
+(function() {
+  try {
+    var stored = localStorage.getItem('visa-explorer-theme');
+    var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if (stored === 'dark' || (!stored && prefersDark)) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  } catch (e) {}
+})();
+`;
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="flex min-h-screen flex-col font-sans">
+        <ThemeProvider>
+          <Navbar />
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+            {children}
+          </main>
+          <footer className="border-t border-slate-200/80 bg-white/60 py-6 text-xs text-slate-500 dark:border-slate-800/80 dark:bg-slate-950/60 dark:text-slate-400">
+            <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6 lg:px-8">
+              <p>
+                VisaScope &middot; Powered by Next.js 15, Supabase &amp;{" "}
+                <a
+                  href="https://github.com/ilyankou/passport-index-dataset"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium underline decoration-slate-300 underline-offset-2 hover:text-slate-900 dark:decoration-slate-700 dark:hover:text-slate-200"
+                >
+                  Passport Index Dataset
+                </a>
+              </p>
+              <p>
+                Verify entry rules with official embassy advisories before travel.
+              </p>
+            </div>
+          </footer>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,460 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowUpRight,
+  Clock,
+  Database,
+  Globe2,
+  Search,
+  Trophy,
+  X,
+} from "lucide-react";
+import { iso2ToFlagEmoji } from "@/lib/countries";
+import { cn, formatTimestamp } from "@/lib/utils";
+import type { PassportRankingRow, DataSourceMode } from "@/types/database";
+
+type SortKey =
+  | "rank"
+  | "country_name"
+  | "mobility_score"
+  | "visa_free_count"
+  | "visa_on_arrival_count"
+  | "e_visa_count"
+  | "visa_required_count";
+
+interface RankingTableProps {
+  rankings: PassportRankingRow[];
+  totalPassports: number;
+  lastUpdated: string | null;
+  dataSource: DataSourceMode;
+}
+
+export function RankingTable({
+  rankings,
+  totalPassports,
+  lastUpdated,
+  dataSource,
+}: RankingTableProps) {
+  const router = useRouter();
+  const [search, setSearch] = useState("");
+  const [regionFilter, setRegionFilter] = useState("all");
+  const [sortKey, setSortKey] = useState<SortKey>("rank");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
+  const regions = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of rankings) {
+      if (r.region) set.add(r.region);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [rankings]);
+
+  const topThree = useMemo(() => rankings.slice(0, 3), [rankings]);
+
+  const filteredAndSorted = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const filtered = rankings.filter((r) => {
+      if (regionFilter !== "all" && r.region !== regionFilter) return false;
+      if (!q) return true;
+      return (
+        r.country_name.toLowerCase().includes(q) ||
+        r.passport_iso3.toLowerCase().includes(q) ||
+        (r.region?.toLowerCase().includes(q) ?? false)
+      );
+    });
+
+    return [...filtered].sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === "country_name") {
+        cmp = a.country_name.localeCompare(b.country_name);
+      } else {
+        cmp = a[sortKey] - b[sortKey];
+        if (cmp === 0) {
+          cmp = a.country_name.localeCompare(b.country_name);
+        }
+      }
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+  }, [rankings, search, regionFilter, sortKey, sortDir]);
+
+  function handleSort(nextKey: SortKey) {
+    if (sortKey === nextKey) {
+      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(nextKey);
+      setSortDir(nextKey === "rank" || nextKey === "country_name" ? "asc" : "desc");
+    }
+  }
+
+  function renderSortIcon(key: SortKey) {
+    if (sortKey !== key) {
+      return <ArrowUpDown className="h-3.5 w-3.5 text-slate-400/70" />;
+    }
+    return sortDir === "asc" ? (
+      <ArrowUp className="h-3.5 w-3.5 text-indigo-500" />
+    ) : (
+      <ArrowDown className="h-3.5 w-3.5 text-indigo-500" />
+    );
+  }
+
+  function getRankBadgeClass(rank: number) {
+    if (rank === 1) {
+      return "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40";
+    }
+    if (rank === 2) {
+      return "bg-slate-200 text-slate-800 border-slate-300 dark:bg-slate-600/40 dark:text-slate-200 dark:border-slate-500/40";
+    }
+    if (rank === 3) {
+      return "bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-500/20 dark:text-orange-300 dark:border-orange-500/40";
+    }
+    return "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <Trophy className="h-3.5 w-3.5" />
+              <span>Live Global Index</span>
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+              Live Passport Ranking
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              Dynamically calculated across {totalPassports} passports using{" "}
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                Mobility Score
+              </span>{" "}
+              (Visa-Free + Visa on Arrival) with dense ranking. Click any row to explore on the map.
+            </p>
+          </div>
+
+          <div className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-600 md:self-center dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
+            <Clock className="h-4 w-4 text-indigo-500" />
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Last Updated
+              </div>
+              <div className="font-medium text-slate-800 dark:text-slate-100">
+                {formatTimestamp(lastUpdated)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {dataSource === "fallback" && (
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <Database className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              <strong>Preview mode:</strong> Rankings are computed in real time from the Passport Index CSV until Supabase env vars are configured.
+            </span>
+          </div>
+        )}
+      </section>
+
+      {/* Top 3 Podium Cards */}
+      {topThree.length > 0 && (
+        <section
+          aria-label="Top ranked passports"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+        >
+          {topThree.map((entry, idx) => (
+            <button
+              key={entry.passport_iso3}
+              type="button"
+              onClick={() => router.push(`/?passport=${entry.passport_iso3}`)}
+              className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span
+                  className={cn(
+                    "font-mono-tabular inline-flex items-center rounded-lg border px-2 py-0.5 text-xs font-bold",
+                    getRankBadgeClass(entry.rank)
+                  )}
+                >
+                  Rank #{entry.rank}
+                </span>
+                <ArrowUpRight className="h-4 w-4 text-slate-400 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-indigo-500" />
+              </div>
+
+              <div className="mt-3 flex items-center gap-3">
+                <span className="text-3xl leading-none" aria-hidden="true">
+                  {iso2ToFlagEmoji(entry.iso2)}
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-base font-bold text-slate-900 dark:text-white">
+                    {entry.country_name}
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    {entry.passport_iso3} &middot; {entry.region ?? "Global"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs dark:border-slate-800">
+                <span className="text-slate-500 dark:text-slate-400">
+                  {idx === 0 ? "Leading Mobility" : "Mobility Score"}
+                </span>
+                <span className="font-mono-tabular font-bold text-indigo-600 dark:text-indigo-400">
+                  {entry.mobility_score} destinations
+                </span>
+              </div>
+            </button>
+          ))}
+        </section>
+      )}
+
+      {/* Search & Leaderboard Table */}
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 p-4 sm:flex-row sm:items-center sm:p-5 dark:border-slate-800">
+          <div className="text-sm text-slate-600 dark:text-slate-400">
+            Showing{" "}
+            <span className="font-mono-tabular font-semibold text-slate-900 dark:text-white">
+              {filteredAndSorted.length}
+            </span>{" "}
+            of {totalPassports} passports
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search country or ISO3..."
+                aria-label="Search ranking table"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-60 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="relative">
+              <Globe2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <select
+                value={regionFilter}
+                onChange={(e) => setRegionFilter(e.target.value)}
+                aria-label="Filter by region"
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-44 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
+              >
+                <option value="all">All Regions</option>
+                {regions.map((region) => (
+                  <option key={region} value={region}>
+                    {region}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
+              <tr>
+                <th className="px-4 py-3 sm:px-5">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("rank")}
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    <span>Global Rank</span>
+                    {renderSortIcon("rank")}
+                  </button>
+                </th>
+                <th className="px-4 py-3 sm:px-5">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("country_name")}
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    <span>Country</span>
+                    {renderSortIcon("country_name")}
+                  </button>
+                </th>
+                <th className="px-4 py-3 sm:px-5">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("mobility_score")}
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                  >
+                    <span>Mobility Score</span>
+                    {renderSortIcon("mobility_score")}
+                  </button>
+                </th>
+                <th className="px-4 py-3 text-right sm:px-5">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("visa_free_count")}
+                    className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400"
+                  >
+                    <span>Visa-Free</span>
+                    {renderSortIcon("visa_free_count")}
+                  </button>
+                </th>
+                <th className="px-4 py-3 text-right sm:px-5">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("visa_on_arrival_count")}
+                    className="inline-flex items-center gap-1 hover:text-sky-600 dark:hover:text-sky-400"
+                  >
+                    <span>Visa on Arrival</span>
+                    {renderSortIcon("visa_on_arrival_count")}
+                  </button>
+                </th>
+                <th className="px-4 py-3 text-right sm:px-5">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("e_visa_count")}
+                    className="inline-flex items-center gap-1 hover:text-amber-600 dark:hover:text-amber-400"
+                  >
+                    <span>e-Visa</span>
+                    {renderSortIcon("e_visa_count")}
+                  </button>
+                </th>
+                <th className="px-4 py-3 text-right sm:px-5">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("visa_required_count")}
+                    className="inline-flex items-center gap-1 hover:text-rose-600 dark:hover:text-rose-400"
+                  >
+                    <span>Visa Required</span>
+                    {renderSortIcon("visa_required_count")}
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              {filteredAndSorted.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-5 py-12 text-center text-sm text-slate-500 dark:text-slate-400"
+                  >
+                    No passports match &ldquo;{search}&rdquo;
+                  </td>
+                </tr>
+              ) : (
+                filteredAndSorted.map((row) => {
+                  const total =
+                    row.visa_free_count +
+                      row.visa_on_arrival_count +
+                      row.e_visa_count +
+                      row.visa_required_count || 1;
+                  const vfPct = (row.visa_free_count / total) * 100;
+                  const voaPct = (row.visa_on_arrival_count / total) * 100;
+                  const evPct = (row.e_visa_count / total) * 100;
+                  const vrPct = (row.visa_required_count / total) * 100;
+
+                  return (
+                    <tr
+                      key={row.passport_iso3}
+                      tabIndex={0}
+                      role="link"
+                      aria-label={`View ${row.country_name} passport on the explorer map`}
+                      onClick={() =>
+                        router.push(`/?passport=${row.passport_iso3}`)
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          router.push(`/?passport=${row.passport_iso3}`);
+                        }
+                      }}
+                      className="group cursor-pointer transition-colors hover:bg-indigo-50/50 focus:bg-indigo-50/60 focus:outline-none dark:hover:bg-slate-800/60 dark:focus:bg-slate-800/80"
+                    >
+                      <td className="px-4 py-3 sm:px-5">
+                        <span
+                          className={cn(
+                            "font-mono-tabular inline-flex min-w-[2.75rem] items-center justify-center rounded-lg border px-2 py-0.5 text-xs font-bold",
+                            getRankBadgeClass(row.rank)
+                          )}
+                        >
+                          #{row.rank}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 sm:px-5">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-xl leading-none" aria-hidden="true">
+                            {iso2ToFlagEmoji(row.iso2)}
+                          </span>
+                          <div>
+                            <div className="flex items-center gap-1.5 font-semibold text-slate-900 group-hover:text-indigo-600 dark:text-white dark:group-hover:text-indigo-400">
+                              <span>{row.country_name}</span>
+                              <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+                            </div>
+                            <div className="text-[11px] text-slate-400">
+                              <span className="font-mono">{row.passport_iso3}</span>
+                              {row.region && <span> &middot; {row.region}</span>}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 sm:px-5">
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono-tabular w-9 font-bold text-slate-900 dark:text-white">
+                            {row.mobility_score}
+                          </span>
+                          <div
+                            className="flex h-2 w-28 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+                            title={`Visa-Free: ${row.visa_free_count}, VoA: ${row.visa_on_arrival_count}, e-Visa: ${row.e_visa_count}, Required: ${row.visa_required_count}`}
+                          >
+                            <div
+                              className="h-full bg-emerald-500"
+                              style={{ width: `${vfPct}%` }}
+                            />
+                            <div
+                              className="h-full bg-sky-500"
+                              style={{ width: `${voaPct}%` }}
+                            />
+                            <div
+                              className="h-full bg-amber-500"
+                              style={{ width: `${evPct}%` }}
+                            />
+                            <div
+                              className="h-full bg-rose-500"
+                              style={{ width: `${vrPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="font-mono-tabular px-4 py-3 text-right font-semibold text-emerald-600 sm:px-5 dark:text-emerald-400">
+                        {row.visa_free_count}
+                      </td>
+                      <td className="font-mono-tabular px-4 py-3 text-right font-semibold text-sky-600 sm:px-5 dark:text-sky-400">
+                        {row.visa_on_arrival_count}
+                      </td>
+                      <td className="font-mono-tabular px-4 py-3 text-right font-semibold text-amber-600 sm:px-5 dark:text-amber-400">
+                        {row.e_visa_count}
+                      </td>
+                      <td className="font-mono-tabular px-4 py-3 text-right font-semibold text-rose-600 sm:px-5 dark:text-rose-400">
+                        {row.visa_required_count}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
