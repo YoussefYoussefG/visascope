@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import {
   ComposableMap,
   Geographies,
@@ -11,7 +11,10 @@ import {
   ZoomableGroup,
 } from "react-simple-maps";
 import {
+  ArrowRight,
+  Dices,
   Globe,
+  Landmark,
   Map as MapIcon,
   Maximize2,
   Minus,
@@ -19,9 +22,10 @@ import {
   Play,
   Plus,
   RotateCcw,
+  X,
 } from "lucide-react";
 import worldAtlas from "world-atlas/countries-110m.json";
-import { Globe3D } from "@/components/Globe3D";
+import { Globe3D, type ShuffleRequest } from "@/components/Globe3D";
 import { useTheme } from "@/components/ThemeProvider";
 import {
   formatAreaKm2,
@@ -90,19 +94,18 @@ export function WorldMap({
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   const [viewMode, setViewMode] = useState<MapViewMode>("2d");
-  const [autoRotate, setAutoRotate] = useState(true);
+  // Default off so the 3D globe uses 0% CPU at rest until dragged, shuffled, or spun
+  const [autoRotate, setAutoRotate] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
+
+  const [shuffleRequest, setShuffleRequest] = useState<ShuffleRequest | null>(null);
+  const [shuffling, setShuffling] = useState(false);
+  const [spotlightDest, setSpotlightDest] = useState<VisaDestinationItem | null>(null);
 
   const [center, setCenter] = useState<[number, number]>(DEFAULT_CENTER);
   const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
   const [hoveredIso3, setHoveredIso3] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
-
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setAutoRotate(false);
-    }
-  }, []);
 
   const destinationMap = useMemo(() => {
     const map = new Map<string, VisaDestinationItem>();
@@ -111,6 +114,13 @@ export function WorldMap({
     }
     return map;
   }, [destinations]);
+
+  // Clear random spotlight when switching the active passport
+  useEffect(() => {
+    setSpotlightDest(null);
+    setShuffling(false);
+    setShuffleRequest(null);
+  }, [passportIso3]);
 
   const smallCountryMarkers = useMemo(() => {
     const items: Array<{ dest: VisaDestinationItem; coords: [number, number] }> = [];
@@ -121,7 +131,6 @@ export function WorldMap({
         items.push({ dest, coords });
       }
     }
-    // Render active-filter matches and own country last so they sit on top in z-order
     items.sort((a, b) => {
       const score = (d: VisaDestinationItem) => {
         if (d.destination_iso3 === passportIso3 || d.category === "own_country") {
@@ -219,9 +228,61 @@ export function WorldMap({
       setResetSignal((prev) => prev + 1);
     } else {
       setCenter(DEFAULT_CENTER);
+      setSpotlightDest(null);
+      setShuffling(false);
+      setShuffleRequest(null);
     }
     setViewMode(nextMode);
   }
+
+  const handleVisitMe = useCallback(() => {
+    const nonOwn = destinations.filter(
+      (d) =>
+        d.category !== "own_country" && d.destination_iso3 !== passportIso3
+    );
+    if (nonOwn.length === 0) return;
+
+    let pool: VisaDestinationItem[];
+    if (activeCategory !== "all") {
+      pool = nonOwn.filter((d) => d.category === activeCategory);
+    } else {
+      const easy = nonOwn.filter(
+        (d) =>
+          d.category === "visa_free" ||
+          d.category === "visa_on_arrival" ||
+          d.category === "e_visa"
+      );
+      pool = easy.length > 0 ? easy : nonOwn;
+    }
+
+    if (pool.length === 0) pool = nonOwn;
+    if (spotlightDest && pool.length > 1) {
+      pool = pool.filter(
+        (d) => d.destination_iso3 !== spotlightDest.destination_iso3
+      );
+    }
+
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    if (!chosen) return;
+
+    setAutoRotate(false);
+    setTooltip(null);
+    setHoveredIso3(null);
+    setSpotlightDest(null);
+    setShuffling(true);
+    setShuffleRequest({ iso3: chosen.destination_iso3, nonce: Date.now() });
+    if (viewMode !== "3d") {
+      setViewMode("3d");
+    }
+  }, [destinations, passportIso3, activeCategory, spotlightDest, viewMode]);
+
+  const handleShuffleLanded = useCallback(
+    (iso3: string) => {
+      setShuffling(false);
+      setSpotlightDest(destinationMap.get(iso3) ?? null);
+    },
+    [destinationMap]
+  );
 
   function handleZoomIn() {
     setZoom((prev) => Math.min(Number((prev * 1.4).toFixed(2)), MAX_ZOOM));
@@ -234,10 +295,17 @@ export function WorldMap({
   function handleReset() {
     setCenter(DEFAULT_CENTER);
     setZoom(DEFAULT_ZOOM);
+    setSpotlightDest(null);
+    setShuffling(false);
+    setShuffleRequest(null);
     if (viewMode === "3d") {
       setResetSignal((prev) => prev + 1);
     }
   }
+
+  const spotlightMeta = spotlightDest
+    ? getCountryMeta(spotlightDest.destination_iso3)
+    : null;
 
   return (
     <section
@@ -251,12 +319,27 @@ export function WorldMap({
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {viewMode === "3d"
-              ? "Drag to spin 3D globe · Scroll to zoom · Hover for visa rules & km² area · Click any country"
+              ? "Drag to spin 3D globe · Scroll to zoom · Hover for visa rules & km² area · Click Visit Me to shuffle"
               : "Hover for entry rules & area · Click any country to switch passport · Scroll or drag to zoom"}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Random Destination Shuffle ("Visit Me") */}
+          <button
+            type="button"
+            onClick={handleVisitMe}
+            aria-label="Pick a random destination on the 3D globe"
+            title="Spin the 3D globe and pick a random destination to visit"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:from-emerald-600 hover:to-teal-600 active:scale-95"
+          >
+            <Dices
+              className={cn("h-3.5 w-3.5 shrink-0", shuffling && "animate-spin")}
+              aria-hidden="true"
+            />
+            <span>{shuffling ? "Spinning…" : "Visit Me"}</span>
+          </button>
+
           {/* 2D Map / 3D Globe Switcher */}
           <div
             role="group"
@@ -392,7 +475,7 @@ export function WorldMap({
               >
                 {({ geographies }) =>
                   (geographies as GeoFeature[])
-                    .filter((geo) => String(geo.id ?? "") !== "010") // Exclude Antarctica
+                    .filter((geo) => String(geo.id ?? "") !== "010")
                     .map((geo) => {
                       const geoName = geo.properties?.name ?? "Unknown territory";
                       const iso3 = numericIdToIso3(geo.id, geoName);
@@ -564,13 +647,121 @@ export function WorldMap({
             onAutoRotatePause={() => setAutoRotate(false)}
             onSelectCountry={(iso3) => {
               setTooltip(null);
+              setSpotlightDest(null);
               onSelectCountry(iso3);
             }}
             onTooltipChange={setTooltip}
+            spotlightIso3={spotlightDest?.destination_iso3 ?? null}
+            shuffleRequest={shuffleRequest}
+            onShuffleLanded={handleShuffleLanded}
             grantedBy={grantedBy}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
           />
+        )}
+
+        {/* Random Destination Spotlight Card (after "Visit Me" lands) */}
+        {viewMode === "3d" && spotlightDest && spotlightMeta && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute bottom-3 left-3 z-20 w-[calc(100%-1.5rem)] max-w-xs rounded-2xl border border-amber-300/90 bg-white/95 p-3.5 shadow-xl backdrop-blur-md dark:border-amber-500/40 dark:bg-slate-900/95"
+          >
+            <button
+              type="button"
+              onClick={() => setSpotlightDest(null)}
+              aria-label="Close destination spotlight"
+              className="absolute right-2.5 top-2.5 rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+
+            <div className="pr-6">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                Visit Me Pick
+              </div>
+              <div className="mt-1 flex items-center gap-2">
+                <span className="text-2xl leading-none" aria-hidden="true">
+                  {iso2ToFlagEmoji(spotlightDest.destination_iso2)}
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                    {spotlightDest.destination_name}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="font-mono">{spotlightDest.destination_iso3}</span>
+                    {spotlightMeta.subregion && (
+                      <span> &middot; {spotlightMeta.subregion}</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                  VISA_CATEGORIES[spotlightDest.category].badgeClass
+                )}
+              >
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    VISA_CATEGORIES[spotlightDest.category].dotClass
+                  )}
+                />
+                {VISA_CATEGORIES[spotlightDest.category].label}
+              </span>
+              <span className="text-[11px] text-slate-600 dark:text-slate-300">
+                {formatRequirementDetail(
+                  spotlightDest.category,
+                  spotlightDest.requirement,
+                  spotlightDest.days
+                )}
+              </span>
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-300">
+              {spotlightMeta.areaKm2 !== null && (
+                <span className="inline-flex items-center gap-1">
+                  <Maximize2 className="h-3 w-3 text-indigo-500" aria-hidden="true" />
+                  <strong className="font-mono-tabular text-slate-900 dark:text-white">
+                    {formatAreaKm2(spotlightMeta.areaKm2)}
+                  </strong>
+                </span>
+              )}
+              {spotlightMeta.capital && (
+                <span className="inline-flex items-center gap-1 truncate">
+                  <Landmark className="h-3 w-3 text-amber-500" aria-hidden="true" />
+                  <span>{spotlightMeta.capital}</span>
+                </span>
+              )}
+            </div>
+
+            <div className="mt-2.5 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleVisitMe}
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                <Dices className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Spin Again</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const iso = spotlightDest.destination_iso3;
+                  setSpotlightDest(null);
+                  onSelectCountry(iso);
+                }}
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+              >
+                <span>Explore</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
         )}
 
         {tooltip && (
