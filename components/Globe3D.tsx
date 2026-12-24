@@ -102,6 +102,12 @@ function getBaseFillColor(
   activeCategory: FilterCategory,
   isDark: boolean
 ): string {
+  if (iso3 === "ATA") {
+    if (activeCategory !== "all") {
+      return isDark ? "#263449" : "#e2ebf5";
+    }
+    return isDark ? "#4a6180" : "#e6f0fa";
+  }
   if (!iso3 || category === "unknown") {
     return isDark ? "#334155" : "#cbd5e1";
   }
@@ -121,6 +127,9 @@ function getHoverFillColor(
   activeCategory: FilterCategory,
   isDark: boolean
 ): string {
+  if (iso3 === "ATA") {
+    return isDark ? "#6482a8" : "#cfe3f7";
+  }
   if (!iso3 || category === "unknown") {
     return isDark ? "#475569" : "#94a3b8";
   }
@@ -636,8 +645,8 @@ export function Globe3D({
         s.rotLon = anim.startLon + anim.deltaLon * easeOutCubic;
         s.rotLat = clamp(
           anim.startLat + (anim.endLat - anim.startLat) * easeOutCubic,
-          -78,
-          78
+          -88,
+          88
         );
         s.currentZoom = anim.startZoom + (anim.endZoom - anim.startZoom) * smoothZoom;
         s.targetZoom = s.currentZoom;
@@ -668,7 +677,7 @@ export function Globe3D({
           const factor = Math.min(1, dt * 6.5);
           if (Math.abs(dLon) > 0.08 || Math.abs(dLat) > 0.08) {
             s.rotLon += dLon * factor;
-            s.rotLat = clamp(s.rotLat + dLat * factor, -78, 78);
+            s.rotLat = clamp(s.rotLat + dLat * factor, -88, 88);
             keepGoing = true;
           } else {
             s.rotLon = s.targetRot[0];
@@ -678,7 +687,7 @@ export function Globe3D({
         } else if (!s.dragging) {
           if (Math.abs(s.velLon) > 0.08 || Math.abs(s.velLat) > 0.08) {
             s.rotLon += s.velLon * dt;
-            s.rotLat = clamp(s.rotLat + s.velLat * dt, -78, 78);
+            s.rotLat = clamp(s.rotLat + s.velLat * dt, -88, 88);
             const damping = Math.exp(-5.2 * dt);
             s.velLon *= damping;
             s.velLat *= damping;
@@ -993,16 +1002,21 @@ export function Globe3D({
     const dest = iso3 ? p.destinationMap.get(iso3) : undefined;
     const meta = iso3 ? getCountryMeta(iso3) : null;
 
+    const isAntarctica = iso3 === "ATA";
     const category: VisaCategory | "unknown" =
       iso3 === p.passportIso3 ? "own_country" : (dest?.category ?? "unknown");
     const name = dest?.destination_name ?? meta?.name ?? hit.geoName;
     const iso2 = dest?.destination_iso2 ?? meta?.iso2 ?? null;
-    const detail = dest
-      ? formatRequirementDetail(dest.category, dest.requirement, dest.days)
-      : category === "own_country"
-        ? "Home passport country"
-        : "Data unavailable";
-    const clickable = Boolean(iso3 && (dest || iso3 === p.passportIso3));
+    const detail = isAntarctica
+      ? "Antarctic Treaty territory · Expedition permit required (no national visa)"
+      : dest
+        ? formatRequirementDetail(dest.category, dest.requirement, dest.days)
+        : category === "own_country"
+          ? "Home passport country"
+          : "Data unavailable";
+    const clickable = isAntarctica
+      ? false
+      : Boolean(iso3 && (dest || iso3 === p.passportIso3));
 
     p.onTooltipChange({
       x: pos.x,
@@ -1016,7 +1030,9 @@ export function Globe3D({
       grantedVia: iso3 && p.grantedBy ? p.grantedBy[iso3] : undefined,
       areaKm2: meta?.areaKm2 ?? null,
       capital: meta?.capital ?? null,
-      subregion: meta?.subregion ?? meta?.region ?? null,
+      subregion: isAntarctica
+        ? "Antarctic · South Pole"
+        : (meta?.subregion ?? meta?.region ?? null),
     });
   }
 
@@ -1068,7 +1084,7 @@ export function Globe3D({
       const dLat = -dy * sensitivity;
 
       s.rotLon += dLon;
-      s.rotLat = clamp(s.rotLat + dLat, -78, 78);
+      s.rotLat = clamp(s.rotLat + dLat, -88, 88);
 
       // Exponentially smooth velocity for natural release inertia
       s.velLon = s.velLon * 0.45 + (dLon / dtSec) * 0.55;
@@ -1174,13 +1190,13 @@ export function Globe3D({
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       s.shuffleAnim = null;
-      s.targetRot = [s.rotLon, clamp(s.rotLat - step, -78, 78)];
+      s.targetRot = [s.rotLon, clamp(s.rotLat - step, -88, 88)];
       p.onAutoRotatePause();
       startLoopRef.current();
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
       s.shuffleAnim = null;
-      s.targetRot = [s.rotLon, clamp(s.rotLat + step, -78, 78)];
+      s.targetRot = [s.rotLon, clamp(s.rotLat + step, -88, 88)];
       p.onAutoRotatePause();
       startLoopRef.current();
     } else if (event.key === "+" || event.key === "=") {

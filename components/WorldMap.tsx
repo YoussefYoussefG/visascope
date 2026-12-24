@@ -70,7 +70,7 @@ interface GeoFeature {
   properties?: { name?: string };
 }
 
-const DEFAULT_CENTER: [number, number] = [12, 18];
+const DEFAULT_CENTER: [number, number] = [10, 8];
 const DEFAULT_ZOOM = 1;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 6;
@@ -175,6 +175,11 @@ export function WorldMap({
     category: VisaCategory | "unknown",
     isHovered: boolean
   ) {
+    if (iso3 === "ATA") {
+      if (isHovered) return isDark ? "#6482a8" : "#cfe3f7";
+      if (activeCategory !== "all") return isDark ? "#263449" : "#e2ebf5";
+      return isDark ? "#4a6180" : "#e6f0fa";
+    }
     if (!iso3 || category === "unknown") {
       return isHovered ? (isDark ? "#475569" : "#94a3b8") : unmappedFill;
     }
@@ -443,7 +448,7 @@ export function WorldMap({
         {viewMode === "2d" ? (
           <ComposableMap
             projection="geoEqualEarth"
-            projectionConfig={{ scale: 162, center: [0, 10] }}
+            projectionConfig={{ scale: 155, center: [0, 4] }}
             width={900}
             height={470}
             className="h-full w-full select-none"
@@ -475,27 +480,28 @@ export function WorldMap({
                 }
               >
                 {({ geographies }) =>
-                  (geographies as GeoFeature[])
-                    .filter((geo) => String(geo.id ?? "") !== "010")
-                    .map((geo) => {
-                      const geoName = geo.properties?.name ?? "Unknown territory";
-                      const iso3 = numericIdToIso3(geo.id, geoName);
-                      const dest = iso3 ? destinationMap.get(iso3) : undefined;
-                      const meta = iso3 ? getCountryMeta(iso3) : null;
+                  (geographies as GeoFeature[]).map((geo) => {
+                    const geoName = geo.properties?.name ?? "Unknown territory";
+                    const iso3 = numericIdToIso3(geo.id, geoName);
+                    const isAntarctica = iso3 === "ATA";
+                    const dest = iso3 ? destinationMap.get(iso3) : undefined;
+                    const meta = iso3 ? getCountryMeta(iso3) : null;
 
-                      const category: VisaCategory | "unknown" =
-                        iso3 === passportIso3
-                          ? "own_country"
-                          : (dest?.category ?? "unknown");
+                    const category: VisaCategory | "unknown" =
+                      iso3 === passportIso3
+                        ? "own_country"
+                        : (dest?.category ?? "unknown");
 
-                      const isHovered = Boolean(iso3 && hoveredIso3 === iso3);
-                      const fill = getFillColor(iso3, category, isHovered);
+                    const isHovered = Boolean(iso3 && hoveredIso3 === iso3);
+                    const fill = getFillColor(iso3, category, isHovered);
 
-                      const displayName =
-                        dest?.destination_name ?? meta?.name ?? geoName;
-                      const displayIso2 =
-                        dest?.destination_iso2 ?? meta?.iso2 ?? null;
-                      const detail = dest
+                    const displayName =
+                      dest?.destination_name ?? meta?.name ?? geoName;
+                    const displayIso2 =
+                      dest?.destination_iso2 ?? meta?.iso2 ?? null;
+                    const detail = isAntarctica
+                      ? "Antarctic Treaty territory · Expedition permit required (no national visa)"
+                      : dest
                         ? formatRequirementDetail(
                             dest.category,
                             dest.requirement,
@@ -505,61 +511,63 @@ export function WorldMap({
                           ? "Home passport country"
                           : "Data unavailable";
 
-                      const clickable = Boolean(
-                        iso3 && (dest || iso3 === passportIso3)
-                      );
+                    const clickable = isAntarctica
+                      ? false
+                      : Boolean(iso3 && (dest || iso3 === passportIso3));
 
-                      const tooltipPayload = {
-                        iso3: iso3 ?? "—",
-                        iso2: displayIso2,
-                        name: displayName,
-                        category,
-                        detail,
-                        clickable,
-                        grantedVia: iso3 && grantedBy ? grantedBy[iso3] : undefined,
-                        areaKm2: meta?.areaKm2 ?? null,
-                        capital: meta?.capital ?? null,
-                        subregion: meta?.subregion ?? meta?.region ?? null,
-                      };
+                    const tooltipPayload = {
+                      iso3: iso3 ?? "—",
+                      iso2: displayIso2,
+                      name: displayName,
+                      category,
+                      detail,
+                      clickable,
+                      grantedVia: iso3 && grantedBy ? grantedBy[iso3] : undefined,
+                      areaKm2: meta?.areaKm2 ?? null,
+                      capital: meta?.capital ?? null,
+                      subregion: isAntarctica
+                        ? "Antarctic · South Pole"
+                        : (meta?.subregion ?? meta?.region ?? null),
+                    };
 
-                      return (
-                        <Geography
-                          key={geo.rsmKey}
-                          geography={geo as never}
-                          fill={fill}
-                          stroke={
-                            isHovered
-                              ? isDark
-                                ? "#f8fafc"
-                                : "#0f172a"
-                              : strokeColor
-                          }
-                          strokeWidth={isHovered ? 0.9 : 0.45}
-                          tabIndex={clickable ? 0 : -1}
-                          className={cn(
-                            "outline-none transition-[fill,stroke] duration-150",
-                            clickable ? "cursor-pointer" : "cursor-default"
-                          )}
-                          onMouseEnter={(e) => {
-                            setHoveredIso3(iso3);
-                            updateTooltipPosition(e, tooltipPayload);
-                          }}
-                          onMouseMove={(e) => {
-                            updateTooltipPosition(e, tooltipPayload);
-                          }}
-                          onMouseLeave={() => {
-                            setHoveredIso3(null);
+                    return (
+                      <Geography
+                        key={geo.rsmKey}
+                        geography={geo as never}
+                        fill={fill}
+                        stroke={
+                          isHovered
+                            ? isDark
+                              ? "#f8fafc"
+                              : "#0f172a"
+                            : strokeColor
+                        }
+                        strokeWidth={isHovered ? 0.9 : 0.45}
+                        tabIndex={clickable ? 0 : -1}
+                        className={cn(
+                          "outline-none transition-[fill,stroke] duration-150",
+                          clickable ? "cursor-pointer" : "cursor-default"
+                        )}
+                        onMouseEnter={(e) => {
+                          setHoveredIso3(iso3);
+                          updateTooltipPosition(e, tooltipPayload);
+                        }}
+                        onMouseMove={(e) => {
+                          updateTooltipPosition(e, tooltipPayload);
+                        }}
+                        onMouseLeave={() => {
+                          setHoveredIso3(null);
+                          setTooltip(null);
+                        }}
+                        onClick={() => {
+                          if (!isAntarctica && iso3 && dest && iso3 !== passportIso3) {
                             setTooltip(null);
-                          }}
-                          onClick={() => {
-                            if (iso3 && dest && iso3 !== passportIso3) {
-                              setTooltip(null);
-                              onSelectCountry(iso3);
-                            }
-                          }}
-                        />
-                      );
-                    })
+                            onSelectCountry(iso3);
+                          }
+                        }}
+                      />
+                    );
+                  })
                 }
               </Geographies>
 
@@ -791,7 +799,12 @@ export function WorldMap({
             </div>
 
             <div className="mt-2 flex items-center gap-2">
-              {tooltip.category === "unknown" ? (
+              {tooltip.iso3 === "ATA" ? (
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+                  Antarctic Treaty
+                </span>
+              ) : tooltip.category === "unknown" ? (
                 <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                   No data
                 </span>

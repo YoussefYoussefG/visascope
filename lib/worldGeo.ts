@@ -25,9 +25,6 @@ const rawTopology = worldAtlas as unknown as Topology & {
   objects: { countries: GeometryObject };
 };
 
-const isNotAntarctica = (geom: GeometryObject | undefined) =>
-  String((geom as { id?: string | number } | undefined)?.id ?? "") !== "010";
-
 const countriesCollection = feature(
   rawTopology,
   rawTopology.objects.countries
@@ -35,9 +32,7 @@ const countriesCollection = feature(
 
 export const WORLD_COUNTRY_FEATURES: WorldCountryFeature[] = (
   countriesCollection.features ?? []
-)
-  .filter((feat) => String(feat.id ?? "") !== "010") // Exclude Antarctica
-  .map((feat) => {
+).map((feat) => {
     const geoName =
       typeof feat.properties?.name === "string" && feat.properties.name.trim()
         ? feat.properties.name
@@ -67,8 +62,7 @@ export const WORLD_COUNTRY_FEATURES: WorldCountryFeature[] = (
 
 export const WORLD_BORDERS_MESH: MultiLineString = mesh(
   rawTopology,
-  rawTopology.objects.countries,
-  (a, b) => isNotAntarctica(a) && isNotAntarctica(b)
+  rawTopology.objects.countries
 );
 
 export const POLYGON_ISO3_SET: Set<string> = (() => {
