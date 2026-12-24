@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import worldAtlas from "world-atlas/countries-110m.json";
 import { Globe3D, type ShuffleRequest } from "@/components/Globe3D";
+import { useLocale } from "@/components/LocaleProvider";
 import { useTheme } from "@/components/ThemeProvider";
 import {
   formatAreaKm2,
@@ -34,7 +35,7 @@ import {
   iso2ToFlagEmoji,
   numericIdToIso3,
 } from "@/lib/countries";
-import { cn, formatRequirementDetail, VISA_CATEGORIES } from "@/lib/utils";
+import { cn, VISA_CATEGORIES } from "@/lib/utils";
 import { POLYGON_ISO3_SET } from "@/lib/worldGeo";
 import type { VisaCategory, VisaDestinationItem } from "@/types/database";
 
@@ -91,6 +92,7 @@ export function WorldMap({
   grantedBy,
 }: WorldMapProps) {
   const { theme } = useTheme();
+  const { dict, t, getCountryName, translateRegion, formatRequirement } = useLocale();
   const isDark = theme === "dark";
   const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -321,12 +323,10 @@ export function WorldMap({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-4 py-3 sm:px-5 dark:border-slate-800">
         <div>
           <h2 className="text-sm font-semibold text-slate-900 sm:text-base dark:text-white">
-            Global Visa Access Map
+            {dict.mapTitle}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {viewMode === "3d"
-              ? "Drag to spin 3D globe · Scroll to zoom · Hover for visa rules & km² area · Click Visit Me to shuffle"
-              : "Hover for entry rules & area · Click any country to switch passport · Scroll or drag to zoom"}
+            {viewMode === "3d" ? dict.mapSubtitle3d : dict.mapSubtitle2d}
           </p>
         </div>
 
@@ -335,21 +335,21 @@ export function WorldMap({
           <button
             type="button"
             onClick={handleVisitMe}
-            aria-label="Pick a random destination on the 3D globe"
-            title="Spin the 3D globe and pick a random destination to visit"
+            aria-label={dict.visitMeAria}
+            title={dict.visitMeAria}
             className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:from-emerald-600 hover:to-teal-600 active:scale-95"
           >
             <Dices
               className={cn("h-3.5 w-3.5 shrink-0", shuffling && "animate-spin")}
               aria-hidden="true"
             />
-            <span>{shuffling ? "Spinning…" : "Visit Me"}</span>
+            <span>{shuffling ? dict.spinning : dict.visitMe}</span>
           </button>
 
           {/* 2D Map / 3D Globe Switcher */}
           <div
             role="group"
-            aria-label="Map view mode"
+            aria-label={dict.mapTitle}
             className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800"
           >
             <button
@@ -364,7 +364,7 @@ export function WorldMap({
               )}
             >
               <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>2D Map</span>
+              <span>{dict.view2d}</span>
             </button>
             <button
               type="button"
@@ -378,7 +378,7 @@ export function WorldMap({
               )}
             >
               <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>3D Globe</span>
+              <span>{dict.view3d}</span>
             </button>
           </div>
 
@@ -387,11 +387,7 @@ export function WorldMap({
             <button
               type="button"
               aria-pressed={autoRotate}
-              aria-label={
-                autoRotate
-                  ? "Pause globe auto-rotation"
-                  : "Resume globe auto-rotation"
-              }
+              aria-label={autoRotate ? dict.pauseSpinAria : dict.resumeSpinAria}
               onClick={() => setAutoRotate((prev) => !prev)}
               className={cn(
                 "flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors",
@@ -405,7 +401,7 @@ export function WorldMap({
               ) : (
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span className="hidden sm:inline">Spin</span>
+              <span className="hidden sm:inline">{dict.spin}</span>
             </button>
           )}
 
@@ -414,7 +410,7 @@ export function WorldMap({
             <button
               type="button"
               onClick={handleZoomIn}
-              aria-label="Zoom in"
+              aria-label={dict.zoomIn}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
@@ -422,7 +418,7 @@ export function WorldMap({
             <button
               type="button"
               onClick={handleZoomOut}
-              aria-label="Zoom out"
+              aria-label={dict.zoomOut}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               <Minus className="h-4 w-4" aria-hidden="true" />
@@ -430,11 +426,11 @@ export function WorldMap({
             <button
               type="button"
               onClick={handleReset}
-              aria-label="Reset map view"
+              aria-label={dict.resetMap}
               className="flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Reset</span>
+              <span className="hidden sm:inline">{dict.reset}</span>
             </button>
           </div>
         </div>
@@ -495,21 +491,22 @@ export function WorldMap({
                     const isHovered = Boolean(iso3 && hoveredIso3 === iso3);
                     const fill = getFillColor(iso3, category, isHovered);
 
-                    const displayName =
-                      dest?.destination_name ?? meta?.name ?? geoName;
+                    const displayName = iso3
+                      ? getCountryName(iso3, dest?.destination_name ?? meta?.name ?? geoName)
+                      : geoName;
                     const displayIso2 =
                       dest?.destination_iso2 ?? meta?.iso2 ?? null;
                     const detail = isAntarctica
-                      ? "Antarctic Treaty territory · Expedition permit required (no national visa)"
+                      ? dict.antarcticDetail
                       : dest
-                        ? formatRequirementDetail(
+                        ? formatRequirement(
                             dest.category,
                             dest.requirement,
                             dest.days
                           )
                         : category === "own_country"
-                          ? "Home passport country"
-                          : "Data unavailable";
+                          ? dict.reqHomeCountry
+                          : dict.unavailable;
 
                     const clickable = isAntarctica
                       ? false
@@ -526,8 +523,8 @@ export function WorldMap({
                       areaKm2: meta?.areaKm2 ?? null,
                       capital: meta?.capital ?? null,
                       subregion: isAntarctica
-                        ? "Antarctic · South Pole"
-                        : (meta?.subregion ?? meta?.region ?? null),
+                        ? dict.antarcticSubregion
+                        : translateRegion(meta?.subregion ?? meta?.region),
                     };
 
                     return (
@@ -590,7 +587,7 @@ export function WorldMap({
                 const fill = getFillColor(iso3, category, isHovered);
                 const baseR = isHighlightedFilter ? 4.4 : isOwn ? 4.8 : 3.1;
                 const radius = (isHovered ? baseR + 1.5 : baseR) / Math.sqrt(zoom);
-                const detail = formatRequirementDetail(
+                const detail = formatRequirement(
                   dest.category,
                   dest.requirement,
                   dest.days
@@ -598,14 +595,14 @@ export function WorldMap({
                 const tooltipPayload = {
                   iso3,
                   iso2: dest.destination_iso2,
-                  name: dest.destination_name,
+                  name: getCountryName(iso3, dest.destination_name),
                   category,
                   detail,
                   clickable: true,
                   grantedVia: grantedBy ? grantedBy[iso3] : undefined,
                   areaKm2: meta.areaKm2,
                   capital: meta.capital,
-                  subregion: meta.subregion ?? meta.region,
+                  subregion: translateRegion(meta.subregion ?? meta.region),
                 };
 
                 return (
@@ -681,15 +678,15 @@ export function WorldMap({
             <button
               type="button"
               onClick={() => setSpotlightDest(null)}
-              aria-label="Close destination spotlight"
-              className="absolute right-2.5 top-2.5 rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              aria-label={dict.close}
+              className="absolute end-2.5 top-2.5 rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
 
-            <div className="pr-6">
+            <div className="pe-6">
               <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                Visit Me Pick
+                {dict.visitMePick}
               </div>
               <div className="mt-1 flex items-center gap-2">
                 <span className="text-2xl leading-none" aria-hidden="true">
@@ -697,12 +694,15 @@ export function WorldMap({
                 </span>
                 <div className="min-w-0">
                   <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                    {spotlightDest.destination_name}
+                    {getCountryName(
+                      spotlightDest.destination_iso3,
+                      spotlightDest.destination_name
+                    )}
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
                     <span className="font-mono">{spotlightDest.destination_iso3}</span>
                     {spotlightMeta.subregion && (
-                      <span> &middot; {spotlightMeta.subregion}</span>
+                      <span> &middot; {translateRegion(spotlightMeta.subregion)}</span>
                     )}
                   </div>
                 </div>
@@ -722,10 +722,10 @@ export function WorldMap({
                     VISA_CATEGORIES[spotlightDest.category].dotClass
                   )}
                 />
-                {VISA_CATEGORIES[spotlightDest.category].label}
+                {dict.categories[spotlightDest.category].label}
               </span>
               <span className="text-[11px] text-slate-600 dark:text-slate-300">
-                {formatRequirementDetail(
+                {formatRequirement(
                   spotlightDest.category,
                   spotlightDest.requirement,
                   spotlightDest.days
@@ -757,7 +757,7 @@ export function WorldMap({
                 className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 <Dices className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Spin Again</span>
+                <span>{dict.spinAgain}</span>
               </button>
               <button
                 type="button"
@@ -768,7 +768,7 @@ export function WorldMap({
                 }}
                 className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
               >
-                <span>Explore</span>
+                <span>{dict.explore}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
@@ -802,11 +802,11 @@ export function WorldMap({
               {tooltip.iso3 === "ATA" ? (
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-                  Antarctic Treaty
+                  {dict.antarcticTreaty}
                 </span>
               ) : tooltip.category === "unknown" ? (
                 <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                  No data
+                  {dict.reqNoData}
                 </span>
               ) : (
                 <span
@@ -821,7 +821,7 @@ export function WorldMap({
                       VISA_CATEGORIES[tooltip.category].dotClass
                     )}
                   />
-                  {VISA_CATEGORIES[tooltip.category].label}
+                  {dict.categories[tooltip.category].label}
                 </span>
               )}
             </div>
@@ -859,7 +859,7 @@ export function WorldMap({
                 {tooltip.subregion && (
                   <div className="truncate text-[10px] text-slate-400">
                     {tooltip.subregion}
-                    {tooltip.iso3 === "USA" ? " · + 50 state capitals" : ""}
+                    {tooltip.iso3 === "USA" ? ` · ${dict.plus50States}` : ""}
                   </div>
                 )}
               </div>
@@ -867,12 +867,12 @@ export function WorldMap({
 
             {tooltip.grantedVia && (
               <p className="mt-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                Best access via {tooltip.grantedVia} passport
+                {t("bestAccessVia", { iso: tooltip.grantedVia })}
               </p>
             )}
             {tooltip.clickable && tooltip.iso3 !== passportIso3 && (
               <p className="mt-1 text-[10px] font-medium text-indigo-600 dark:text-indigo-400">
-                Click to explore {tooltip.name} passport
+                {t("clickToExplore", { country: tooltip.name })}
               </p>
             )}
           </div>
@@ -882,7 +882,7 @@ export function WorldMap({
       {/* Legend Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/70 px-4 py-2.5 sm:px-5 dark:border-slate-800 dark:bg-slate-900/60">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          {LEGEND_ITEMS.map(({ key, label }) => (
+          {LEGEND_ITEMS.map(({ key }) => (
             <span
               key={key}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300"
@@ -892,7 +892,7 @@ export function WorldMap({
                 style={{ backgroundColor: VISA_CATEGORIES[key].hex }}
                 aria-hidden="true"
               />
-              {label}
+              {key === "own_country" ? dict.legendSelected : dict.categories[key].label}
             </span>
           ))}
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -900,17 +900,22 @@ export function WorldMap({
               className="h-2.5 w-2.5 rounded-full border border-slate-400 bg-slate-200 dark:border-slate-500 dark:bg-slate-700"
               aria-hidden="true"
             />
-            Dots = islands &amp; microstates
+            {dict.legendDots}
           </span>
         </div>
         <div className="flex items-center gap-3 font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
           {filterBreakdown && (
             <span className="font-semibold text-slate-700 dark:text-slate-200">
-              Showing {filterBreakdown.total} ({filterBreakdown.polygons} regions +{" "}
-              {filterBreakdown.markers} dots)
+              {t("showingMapBreakdown", {
+                total: filterBreakdown.total,
+                polygons: filterBreakdown.polygons,
+                markers: filterBreakdown.markers,
+              })}
             </span>
           )}
-          <span>Zoom: {zoom.toFixed(1)}x</span>
+          <span>
+            {dict.zoomLabel}: {zoom.toFixed(1)}x
+          </span>
         </div>
       </div>
     </section>

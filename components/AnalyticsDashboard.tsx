@@ -15,10 +15,11 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { useLocale } from "@/components/LocaleProvider";
 import type { AnalyticsData } from "@/lib/analyticsQueries";
 import { iso2ToFlagEmoji, matchesCountrySearch } from "@/lib/countries";
 import { combineExplorerDatasets } from "@/lib/passportCombiner";
-import { cn, formatTimestamp } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { CountryRow, ExplorerData } from "@/types/database";
 
 interface AnalyticsDashboardProps {
@@ -30,6 +31,7 @@ export function AnalyticsDashboard({
   analytics,
   countries,
 }: AnalyticsDashboardProps) {
+  const { dict, t, getCountryName, translateRegion, formatDate } = useLocale();
   const { globalStats, regionalStats, opennessRankings, dataQuality } = analytics;
 
   const [regionMetric, setRegionMetric] = useState<"breakdown" | "mobility">(
@@ -129,22 +131,20 @@ export function AnalyticsDashboard({
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300">
-              <BarChart3 className="h-3.5 w-3.5" />
-              <span>Data Agent Kit Analytics</span>
+              <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{dict.analyticsBadge}</span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-              Global Mobility &amp; Openness Analytics
+              {dict.analyticsTitle}
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Compare regions, benchmark passports side-by-side, inspect the most
-              welcoming countries, and monitor dataset quality &amp; BigQuery
-              warehouse readiness.
+              {dict.analyticsSubtitle}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              <Database className="h-3.5 w-3.5 text-blue-500" />
-              Source: {analytics.dataSource === "supabase" ? "Supabase" : "Live CSV"}
+              <Database className="h-3.5 w-3.5 text-blue-500" aria-hidden="true" />
+              {dict.sourceLabel}: {analytics.dataSource === "supabase" ? "Supabase" : "Live CSV"}
             </span>
           </div>
         </div>
@@ -154,53 +154,53 @@ export function AnalyticsDashboard({
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Average Mobility Score
+            {dict.avgMobilityScore}
           </div>
           <div className="font-mono-tabular mt-2 text-3xl font-bold text-slate-900 dark:text-white">
             {globalStats.avgMobilityScore}
           </div>
           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Median: <span className="font-mono-tabular font-semibold">{globalStats.medianMobilityScore}</span> destinations
+            {dict.medianLabel}: <span className="font-mono-tabular font-semibold">{globalStats.medianMobilityScore}</span>
           </div>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Strongest Passport
+            {dict.strongestPassport}
           </div>
           <div className="mt-2 flex items-center gap-2">
-            <span className="text-2xl leading-none">
+            <span className="text-2xl leading-none" aria-hidden="true">
               {iso2ToFlagEmoji(globalStats.maxMobility.iso2)}
             </span>
             <span className="truncate text-lg font-bold text-slate-900 dark:text-white">
-              {globalStats.maxMobility.name}
+              {getCountryName(globalStats.maxMobility.iso3, globalStats.maxMobility.name)}
             </span>
           </div>
           <div className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
-            <span className="font-mono-tabular font-semibold">{globalStats.maxMobility.score}</span> easy-entry destinations
+            <span className="font-mono-tabular font-semibold">{globalStats.maxMobility.score}</span> {dict.easyEntryDestinations}
           </div>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Most Welcoming Country
+            {dict.mostWelcomingCountry}
           </div>
           <div className="mt-2 flex items-center gap-2">
-            <span className="text-2xl leading-none">
+            <span className="text-2xl leading-none" aria-hidden="true">
               {iso2ToFlagEmoji(globalStats.mostWelcoming.iso2)}
             </span>
             <span className="truncate text-lg font-bold text-slate-900 dark:text-white">
-              {globalStats.mostWelcoming.name}
+              {getCountryName(globalStats.mostWelcoming.iso3, globalStats.mostWelcoming.name)}
             </span>
           </div>
           <div className="mt-1 text-xs text-sky-600 dark:text-sky-400">
-            <span className="font-mono-tabular font-semibold">{globalStats.mostWelcoming.score}</span> passports welcomed
+            <span className="font-mono-tabular font-semibold">{globalStats.mostWelcoming.score}</span> {dict.passportsWelcomed}
           </div>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Dataset Completeness
+            {dict.datasetCompleteness}
           </div>
           <div className="font-mono-tabular mt-2 text-3xl font-bold text-emerald-600 dark:text-emerald-400">
             {dataQuality.completenessPct}%
@@ -209,7 +209,7 @@ export function AnalyticsDashboard({
             <span className="font-mono-tabular font-semibold">
               {dataQuality.totalPairs.toLocaleString()}
             </span>{" "}
-            / {dataQuality.expectedPairs.toLocaleString()} pairs
+            / {dataQuality.expectedPairs.toLocaleString()} {dict.pairsLabel}
           </div>
         </div>
       </section>
@@ -219,10 +219,10 @@ export function AnalyticsDashboard({
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              Regional Mobility Breakdown
+              {dict.regionalBreakdownTitle}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Average visa access distribution across all passports per world region
+              {dict.regionalBreakdownSubtitle}
             </p>
           </div>
           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs dark:border-slate-700 dark:bg-slate-800">
@@ -237,7 +237,7 @@ export function AnalyticsDashboard({
                   : "text-slate-500 hover:text-slate-900 dark:text-slate-400"
               )}
             >
-              Stacked %
+              {dict.stackedPct}
             </button>
             <button
               type="button"
@@ -250,7 +250,7 @@ export function AnalyticsDashboard({
                   : "text-slate-500 hover:text-slate-900 dark:text-slate-400"
               )}
             >
-              Avg Score
+              {dict.avgScore}
             </button>
           </div>
         </div>
@@ -267,19 +267,19 @@ export function AnalyticsDashboard({
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-slate-900 dark:text-white">
-                      {reg.region}
+                      {translateRegion(reg.region)}
                     </span>
                     <span className="text-xs text-slate-400">
-                      ({reg.countryCount} passports)
+                      ({t("passportsCount", { count: reg.countryCount })})
                     </span>
                   </div>
                   <div className="flex items-center gap-3 text-xs">
                     <span className="hidden text-slate-500 sm:inline dark:text-slate-400">
-                      Top: {iso2ToFlagEmoji(reg.topPassport.iso2)}{" "}
-                      <strong>{reg.topPassport.name}</strong> ({reg.topPassport.score})
+                      {dict.topLabel}: {iso2ToFlagEmoji(reg.topPassport.iso2)}{" "}
+                      <strong>{getCountryName(reg.topPassport.iso3, reg.topPassport.name)}</strong> ({reg.topPassport.score})
                     </span>
                     <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
-                      {reg.avgMobilityScore} avg
+                      {reg.avgMobilityScore} {dict.avgLabel}
                     </span>
                   </div>
                 </div>
@@ -289,14 +289,14 @@ export function AnalyticsDashboard({
                     <div
                       className="flex h-full items-center justify-center bg-emerald-500 text-[10px] font-semibold text-white transition-all duration-500"
                       style={{ width: `${(reg.avgVisaFree / total) * 100}%` }}
-                      title={`Avg Visa-Free: ${reg.avgVisaFree}`}
+                      title={`${dict.categories.visa_free.label}: ${reg.avgVisaFree}`}
                     >
                       {reg.avgVisaFree >= 22 ? Math.round(reg.avgVisaFree) : ""}
                     </div>
                     <div
                       className="flex h-full items-center justify-center bg-sky-500 text-[10px] font-semibold text-white transition-all duration-500"
                       style={{ width: `${(reg.avgVisaOnArrival / total) * 100}%` }}
-                      title={`Avg Visa on Arrival: ${reg.avgVisaOnArrival}`}
+                      title={`${dict.categories.visa_on_arrival.label}: ${reg.avgVisaOnArrival}`}
                     >
                       {reg.avgVisaOnArrival >= 18
                         ? Math.round(reg.avgVisaOnArrival)
@@ -305,14 +305,14 @@ export function AnalyticsDashboard({
                     <div
                       className="flex h-full items-center justify-center bg-amber-500 text-[10px] font-semibold text-white transition-all duration-500"
                       style={{ width: `${(reg.avgEVisa / total) * 100}%` }}
-                      title={`Avg e-Visa: ${reg.avgEVisa}`}
+                      title={`${dict.categories.e_visa.label}: ${reg.avgEVisa}`}
                     >
                       {reg.avgEVisa >= 18 ? Math.round(reg.avgEVisa) : ""}
                     </div>
                     <div
                       className="flex h-full items-center justify-center bg-rose-500 text-[10px] font-semibold text-white transition-all duration-500"
                       style={{ width: `${(reg.avgVisaRequired / total) * 100}%` }}
-                      title={`Avg Visa Required: ${reg.avgVisaRequired}`}
+                      title={`${dict.categories.visa_required.label}: ${reg.avgVisaRequired}`}
                     >
                       {reg.avgVisaRequired >= 22
                         ? Math.round(reg.avgVisaRequired)
@@ -322,7 +322,7 @@ export function AnalyticsDashboard({
                 ) : (
                   <div className="h-6 w-full overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
                     <div
-                      className="flex h-full items-center justify-end rounded-lg bg-gradient-to-r from-indigo-500 to-blue-500 pr-2.5 font-mono-tabular text-[11px] font-bold text-white transition-all duration-500"
+                      className="flex h-full items-center justify-end rounded-lg bg-gradient-to-r from-indigo-500 to-blue-500 pe-2.5 font-mono-tabular text-[11px] font-bold text-white transition-all duration-500"
                       style={{
                         width: `${Math.max(8, (reg.avgMobilityScore / maxRegionAvg) * 100)}%`,
                       }}
@@ -339,19 +339,19 @@ export function AnalyticsDashboard({
         <div className="mt-4 flex flex-wrap gap-4 border-t border-slate-100 pt-3 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
-            Visa-Free
+            {dict.categories.visa_free.label}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-sky-500" />
-            Visa on Arrival
+            {dict.categories.visa_on_arrival.label}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-amber-500" />
-            e-Visa / eTA
+            {dict.categories.e_visa.shortLabel}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-rose-500" />
-            Visa Required
+            {dict.categories.visa_required.label}
           </span>
         </div>
       </section>
@@ -361,13 +361,13 @@ export function AnalyticsDashboard({
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
             <div className="flex items-center gap-2">
-              <GitCompare className="h-4 w-4 text-indigo-500" />
+              <GitCompare className="h-4 w-4 text-indigo-500" aria-hidden="true" />
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Passport vs. Passport Comparator
+                {dict.comparatorTitle}
               </h2>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Compare two passports head-to-head and see their combined dual-citizenship power
+              {dict.comparatorSubtitle}
             </p>
           </div>
 
@@ -375,25 +375,25 @@ export function AnalyticsDashboard({
             <select
               value={isoA}
               onChange={(e) => setIsoA(e.target.value)}
-              aria-label="Select first passport"
+              aria-label={dict.comparatorTitle}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
               {countries.map((c) => (
                 <option key={c.iso3} value={c.iso3}>
-                  {c.name} ({c.iso3})
+                  {getCountryName(c.iso3, c.name)} ({c.iso3})
                 </option>
               ))}
             </select>
-            <span className="text-xs font-bold uppercase text-slate-400">vs</span>
+            <span className="text-xs font-bold uppercase text-slate-400">{dict.vsLabel}</span>
             <select
               value={isoB}
               onChange={(e) => setIsoB(e.target.value)}
-              aria-label="Select second passport"
+              aria-label={dict.comparatorTitle}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
               {countries.map((c) => (
                 <option key={c.iso3} value={c.iso3}>
-                  {c.name} ({c.iso3})
+                  {getCountryName(c.iso3, c.name)} ({c.iso3})
                 </option>
               ))}
             </select>
@@ -402,8 +402,8 @@ export function AnalyticsDashboard({
 
         {comparing || !dataA || !dataB || !comparison ? (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Comparing passports…
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            {dict.comparingPassports}
           </div>
         ) : (
           <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -411,13 +411,13 @@ export function AnalyticsDashboard({
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-2xl">{iso2ToFlagEmoji(dataA.passport.iso2)}</span>
+                  <span className="text-2xl" aria-hidden="true">{iso2ToFlagEmoji(dataA.passport.iso2)}</span>
                   <div>
                     <div className="font-bold text-slate-900 dark:text-white">
-                      {dataA.passport.name}
+                      {getCountryName(dataA.passport.iso3, dataA.passport.name)}
                     </div>
                     <div className="font-mono text-[11px] text-slate-400">
-                      Rank #{dataA.ranking.rank}
+                      {t("rankBadge", { rank: dataA.ranking.rank })}
                     </div>
                   </div>
                 </div>
@@ -427,25 +427,25 @@ export function AnalyticsDashboard({
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded-lg bg-white p-2 dark:bg-slate-900">
-                  <div className="text-slate-400">Visa-Free</div>
+                  <div className="text-slate-400">{dict.categories.visa_free.shortLabel}</div>
                   <div className="font-mono-tabular font-bold text-emerald-600">
                     {dataA.summary.visa_free}
                   </div>
                 </div>
                 <div className="rounded-lg bg-white p-2 dark:bg-slate-900">
-                  <div className="text-slate-400">On Arrival</div>
+                  <div className="text-slate-400">{dict.categories.visa_on_arrival.shortLabel}</div>
                   <div className="font-mono-tabular font-bold text-sky-600">
                     {dataA.summary.visa_on_arrival}
                   </div>
                 </div>
                 <div className="rounded-lg bg-white p-2 dark:bg-slate-900">
-                  <div className="text-slate-400">e-Visa</div>
+                  <div className="text-slate-400">{dict.categories.e_visa.label}</div>
                   <div className="font-mono-tabular font-bold text-amber-600">
                     {dataA.summary.e_visa}
                   </div>
                 </div>
                 <div className="rounded-lg bg-white p-2 dark:bg-slate-900">
-                  <div className="text-slate-400">Required</div>
+                  <div className="text-slate-400">{dict.categories.visa_required.shortLabel}</div>
                   <div className="font-mono-tabular font-bold text-rose-600">
                     {dataA.summary.visa_required}
                   </div>
@@ -455,7 +455,7 @@ export function AnalyticsDashboard({
                 <strong className="text-slate-700 dark:text-slate-200">
                   +{comparison.uniqueA.length}
                 </strong>{" "}
-                exclusive easy-entry destinations over {dataB.passport.iso3}
+                {t("exclusiveOver", { iso: dataB.passport.iso3 })}
                 {comparison.uniqueA.length > 0 &&
                   `: ${comparison.uniqueA.slice(0, 4).join(", ")}${
                     comparison.uniqueA.length > 4 ? "…" : ""
@@ -466,20 +466,20 @@ export function AnalyticsDashboard({
             {/* Combined Synergy Center Card */}
             <div className="flex flex-col items-center justify-center rounded-xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50 to-sky-50 p-5 text-center dark:border-indigo-500/30 dark:from-indigo-500/10 dark:to-sky-500/10">
               <div className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                <Sparkles className="h-3 w-3" />
-                Combined Dual Power
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                {dict.combinedDualPower}
               </div>
               <div className="font-mono-tabular mt-3 text-4xl font-extrabold text-indigo-700 dark:text-indigo-300">
                 {comparison.combinedScore}
               </div>
               <div className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-300">
-                easy-entry destinations together
+                {dict.easyEntryTogether}
               </div>
               <div className="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
-                Score difference:{" "}
+                {dict.scoreDifference}:{" "}
                 <strong className="font-mono-tabular text-slate-800 dark:text-slate-200">
                   {comparison.scoreDiff === 0
-                    ? "Tied"
+                    ? dict.tied
                     : `${comparison.scoreDiff > 0 ? dataA.passport.iso3 : dataB.passport.iso3} +${Math.abs(comparison.scoreDiff)}`}
                 </strong>
               </div>
@@ -487,8 +487,8 @@ export function AnalyticsDashboard({
                 href={`/?passport=${isoA}`}
                 className="mt-4 inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900"
               >
-                <span>Open on Map</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
+                <span>{dict.openOnMap}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
 
@@ -496,13 +496,13 @@ export function AnalyticsDashboard({
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-2xl">{iso2ToFlagEmoji(dataB.passport.iso2)}</span>
+                  <span className="text-2xl" aria-hidden="true">{iso2ToFlagEmoji(dataB.passport.iso2)}</span>
                   <div>
                     <div className="font-bold text-slate-900 dark:text-white">
-                      {dataB.passport.name}
+                      {getCountryName(dataB.passport.iso3, dataB.passport.name)}
                     </div>
                     <div className="font-mono text-[11px] text-slate-400">
-                      Rank #{dataB.ranking.rank}
+                      {t("rankBadge", { rank: dataB.ranking.rank })}
                     </div>
                   </div>
                 </div>
@@ -512,25 +512,25 @@ export function AnalyticsDashboard({
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded-lg bg-white p-2 dark:bg-slate-900">
-                  <div className="text-slate-400">Visa-Free</div>
+                  <div className="text-slate-400">{dict.categories.visa_free.shortLabel}</div>
                   <div className="font-mono-tabular font-bold text-emerald-600">
                     {dataB.summary.visa_free}
                   </div>
                 </div>
                 <div className="rounded-lg bg-white p-2 dark:bg-slate-900">
-                  <div className="text-slate-400">On Arrival</div>
+                  <div className="text-slate-400">{dict.categories.visa_on_arrival.shortLabel}</div>
                   <div className="font-mono-tabular font-bold text-sky-600">
                     {dataB.summary.visa_on_arrival}
                   </div>
                 </div>
                 <div className="rounded-lg bg-white p-2 dark:bg-slate-900">
-                  <div className="text-slate-400">e-Visa</div>
+                  <div className="text-slate-400">{dict.categories.e_visa.label}</div>
                   <div className="font-mono-tabular font-bold text-amber-600">
                     {dataB.summary.e_visa}
                   </div>
                 </div>
                 <div className="rounded-lg bg-white p-2 dark:bg-slate-900">
-                  <div className="text-slate-400">Required</div>
+                  <div className="text-slate-400">{dict.categories.visa_required.shortLabel}</div>
                   <div className="font-mono-tabular font-bold text-rose-600">
                     {dataB.summary.visa_required}
                   </div>
@@ -540,7 +540,7 @@ export function AnalyticsDashboard({
                 <strong className="text-slate-700 dark:text-slate-200">
                   +{comparison.uniqueB.length}
                 </strong>{" "}
-                exclusive easy-entry destinations over {dataA.passport.iso3}
+                {t("exclusiveOver", { iso: dataA.passport.iso3 })}
                 {comparison.uniqueB.length > 0 &&
                   `: ${comparison.uniqueB.slice(0, 4).join(", ")}${
                     comparison.uniqueB.length > 4 ? "…" : ""
@@ -555,13 +555,13 @@ export function AnalyticsDashboard({
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-emerald-500" />
+            <ShieldCheck className="h-5 w-5 text-emerald-500" aria-hidden="true" />
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Data Quality &amp; BigQuery Warehouse Pipeline
+                {dict.dataQualityTitle}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Automated hygiene checks inspired by DAK data profiling &amp; dbt tests
+                {dict.dataQualitySubtitle}
               </p>
             </div>
           </div>
@@ -573,36 +573,36 @@ export function AnalyticsDashboard({
                 : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
             )}
           >
-            <CheckCircle2 className="h-3.5 w-3.5" />
+            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             {dataQuality.bigQueryConfigured
-              ? `BigQuery Active · ${dataQuality.bigQueryDataset}`
-              : "BigQuery Ready (Configure Env Vars)"}
+              ? t("bigQueryActive", { dataset: dataQuality.bigQueryDataset ?? "" })
+              : dict.bigQueryReady}
           </span>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-            <div className="text-[11px] text-slate-500">Matrix Coverage</div>
+            <div className="text-[11px] text-slate-500">{dict.matrixCoverage}</div>
             <div className="font-mono-tabular mt-1 text-lg font-bold text-slate-900 dark:text-white">
               {dataQuality.totalCountries} &times; {dataQuality.totalCountries}
             </div>
           </div>
           <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-            <div className="text-[11px] text-slate-500">Null Regions</div>
+            <div className="text-[11px] text-slate-500">{dict.nullRegions}</div>
             <div className="font-mono-tabular mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400">
               {dataQuality.nullRegions}
             </div>
           </div>
           <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-            <div className="text-[11px] text-slate-500">Null ISO2 Codes</div>
+            <div className="text-[11px] text-slate-500">{dict.nullIso2}</div>
             <div className="font-mono-tabular mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400">
               {dataQuality.nullIso2}
             </div>
           </div>
           <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-            <div className="text-[11px] text-slate-500">Last Synced</div>
+            <div className="text-[11px] text-slate-500">{dict.lastSynced}</div>
             <div className="mt-1 truncate text-xs font-semibold text-slate-900 dark:text-white">
-              {formatTimestamp(dataQuality.lastUpdated)}
+              {formatDate(dataQuality.lastUpdated)}
             </div>
           </div>
         </div>
@@ -613,47 +613,47 @@ export function AnalyticsDashboard({
         <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 p-4 sm:flex-row sm:items-center sm:p-5 dark:border-slate-800">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              Destination Openness Index (Most Welcoming Countries)
+              {dict.opennessTitle}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Ranked by how many passports enter Visa-Free or with Visa on Arrival
+              {dict.opennessSubtitle}
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input
                 type="search"
                 enterKeyHint="search"
-                aria-label="Search destination openness"
+                aria-label={dict.searchOpennessPlaceholder}
                 value={opennessSearch}
                 onChange={(e) => setOpennessSearch(e.target.value)}
-                placeholder="Search destination..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-52 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                placeholder={dict.searchOpennessPlaceholder}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-52 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               {opennessSearch && (
                 <button
                   type="button"
                   onClick={() => setOpennessSearch("")}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label={dict.clearSearch}
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
             <div className="relative">
-              <Globe2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Globe2 className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <select
                 value={opennessRegion}
                 onChange={(e) => setOpennessRegion(e.target.value)}
-                aria-label="Filter openness by region"
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-40 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                aria-label={dict.colRegion}
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-40 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
-                <option value="all">All Regions</option>
+                <option value="all">{dict.allRegions}</option>
                 {regions.map((r) => (
                   <option key={r} value={r}>
-                    {r}
+                    {translateRegion(r)}
                   </option>
                 ))}
               </select>
@@ -662,19 +662,17 @@ export function AnalyticsDashboard({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] text-left text-sm">
-            <caption className="sr-only">
-              Destination openness index ranked by welcoming score
-            </caption>
+          <table className="w-full min-w-[680px] text-start text-sm">
+            <caption className="sr-only">{dict.opennessTitle}</caption>
             <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
               <tr>
-                <th scope="col" className="px-5 py-3">Rank</th>
-                <th scope="col" className="px-5 py-3">Destination</th>
-                <th scope="col" className="px-5 py-3">Welcoming Score</th>
-                <th scope="col" className="px-5 py-3 text-right">Visa-Free In</th>
-                <th scope="col" className="px-5 py-3 text-right">VoA In</th>
-                <th scope="col" className="px-5 py-3 text-right">e-Visa In</th>
-                <th scope="col" className="px-5 py-3 text-right">Required In</th>
+                <th scope="col" className="px-5 py-3">{dict.colRank}</th>
+                <th scope="col" className="px-5 py-3">{dict.colDestination}</th>
+                <th scope="col" className="px-5 py-3">{dict.colWelcomingScore}</th>
+                <th scope="col" className="px-5 py-3 text-end">{dict.colVisaFreeIn}</th>
+                <th scope="col" className="px-5 py-3 text-end">{dict.colVoaIn}</th>
+                <th scope="col" className="px-5 py-3 text-end">{dict.colEvisaIn}</th>
+                <th scope="col" className="px-5 py-3 text-end">{dict.colRequiredIn}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -691,15 +689,15 @@ export function AnalyticsDashboard({
                       href={`/?passport=${row.destination_iso3}`}
                       className="flex items-center gap-2.5 hover:text-indigo-600 dark:hover:text-indigo-400"
                     >
-                      <span className="text-xl leading-none">
+                      <span className="text-xl leading-none" aria-hidden="true">
                         {iso2ToFlagEmoji(row.destination_iso2)}
                       </span>
                       <div>
                         <div className="font-semibold text-slate-900 dark:text-white">
-                          {row.destination_name}
+                          {getCountryName(row.destination_iso3, row.destination_name)}
                         </div>
                         <div className="text-[11px] text-slate-400">
-                          {row.destination_iso3} &middot; {row.region}
+                          {row.destination_iso3} &middot; {translateRegion(row.region)}
                         </div>
                       </div>
                     </Link>
@@ -719,16 +717,16 @@ export function AnalyticsDashboard({
                       </div>
                     </div>
                   </td>
-                  <td className="font-mono-tabular px-5 py-3 text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                  <td className="font-mono-tabular px-5 py-3 text-end font-semibold text-emerald-600 dark:text-emerald-400">
                     {row.visa_free_inbound}
                   </td>
-                  <td className="font-mono-tabular px-5 py-3 text-right font-semibold text-sky-600 dark:text-sky-400">
+                  <td className="font-mono-tabular px-5 py-3 text-end font-semibold text-sky-600 dark:text-sky-400">
                     {row.visa_on_arrival_inbound}
                   </td>
-                  <td className="font-mono-tabular px-5 py-3 text-right font-semibold text-amber-600 dark:text-amber-400">
+                  <td className="font-mono-tabular px-5 py-3 text-end font-semibold text-amber-600 dark:text-amber-400">
                     {row.e_visa_inbound}
                   </td>
-                  <td className="font-mono-tabular px-5 py-3 text-right font-semibold text-rose-600 dark:text-rose-400">
+                  <td className="font-mono-tabular px-5 py-3 text-end font-semibold text-rose-600 dark:text-rose-400">
                     {row.visa_required_inbound}
                   </td>
                 </tr>
@@ -738,7 +736,7 @@ export function AnalyticsDashboard({
         </div>
         {filteredOpenness.length > 60 && (
           <div className="border-t border-slate-100 px-5 py-2.5 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-            Showing top 60 of {filteredOpenness.length} matching destinations — use search or region filter to inspect any country.
+            {t("showingTop60", { total: filteredOpenness.length })}
           </div>
         )}
       </section>

@@ -3,11 +3,11 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, Globe2, Search, Star, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { useLocale } from "@/components/LocaleProvider";
 import { iso2ToFlagEmoji, matchesCountrySearch } from "@/lib/countries";
 import {
   cn,
   FILTERABLE_CATEGORIES,
-  formatRequirementDetail,
   VISA_CATEGORIES,
 } from "@/lib/utils";
 import type { PassportSummary, VisaCategory, VisaDestinationItem } from "@/types/database";
@@ -34,6 +34,7 @@ export function DestinationDirectory({
   isCombined = false,
 }: DestinationDirectoryProps) {
   const { watchlist, toggleWatchlist } = useAuth();
+  const { dict, t, getCountryName, translateRegion, formatRequirement } = useLocale();
   const [search, setSearch] = useState("");
   const [regionFilter, setRegionFilter] = useState("all");
   const [watchlistOnly, setWatchlistOnly] = useState(false);
@@ -89,54 +90,53 @@ export function DestinationDirectory({
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              Destination Directory
+              {dict.directoryTitle}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Showing{" "}
-              <span className="font-mono-tabular font-semibold text-slate-700 dark:text-slate-200">
-                {filteredDestinations.length}
-              </span>{" "}
-              of {summary.total_destinations} destinations
-              {isCombined && " (best access across combined passports)"}
+              {t("showingDestinations", {
+                shown: filteredDestinations.length,
+                total: summary.total_destinations,
+              })}
+              {isCombined && ` ${dict.combinedAccessHint}`}
             </p>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input
                 type="search"
                 enterKeyHint="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search destination (any language)..."
-                aria-label="Search destinations"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-56 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
+                placeholder={dict.searchDestinationPlaceholder}
+                aria-label={dict.searchDestinationPlaceholder}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-56 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  aria-label="Clear destination search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  aria-label={dict.clearSearch}
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
 
             <div className="relative">
-              <Globe2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Globe2 className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <select
                 value={regionFilter}
                 onChange={(e) => setRegionFilter(e.target.value)}
-                aria-label="Filter by region"
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-44 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
+                aria-label={dict.colRegion}
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-44 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
               >
-                <option value="all">All Regions</option>
+                <option value="all">{dict.allRegions}</option>
                 {regions.map((region) => (
                   <option key={region} value={region}>
-                    {region}
+                    {translateRegion(region)}
                   </option>
                 ))}
               </select>
@@ -147,7 +147,7 @@ export function DestinationDirectory({
         {/* Category Filter Tabs + Watchlist Toggle */}
         <div
           role="tablist"
-          aria-label="Filter destinations by visa category"
+          aria-label={dict.colVisaStatus}
           className="flex flex-wrap items-center gap-2"
         >
           <button
@@ -162,7 +162,7 @@ export function DestinationDirectory({
                 : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:text-white"
             )}
           >
-            <span>All</span>
+            <span>{dict.allTab}</span>
             <span className="font-mono-tabular rounded-md bg-white/20 px-1.5 py-0.5 text-[10px] dark:bg-slate-900/20">
               {tabCounts.all}
             </span>
@@ -186,7 +186,7 @@ export function DestinationDirectory({
                 )}
               >
                 <span className={cn("h-2 w-2 rounded-full", meta.dotClass)} />
-                <span>{meta.label}</span>
+                <span>{dict.categories[category].label}</span>
                 <span className="font-mono-tabular rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
                   {tabCounts[category]}
                 </span>
@@ -199,7 +199,7 @@ export function DestinationDirectory({
             aria-pressed={watchlistOnly}
             onClick={() => setWatchlistOnly((prev) => !prev)}
             className={cn(
-              "ml-auto inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all",
+              "ms-auto inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all",
               watchlistOnly
                 ? "border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
                 : "border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300"
@@ -210,8 +210,9 @@ export function DestinationDirectory({
                 "h-3.5 w-3.5",
                 watchlistOnly ? "fill-amber-400 text-amber-500" : "text-slate-400"
               )}
+              aria-hidden="true"
             />
-            <span>Watchlist</span>
+            <span>{dict.watchlist}</span>
             <span className="font-mono-tabular rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
               {watchlist.length}
             </span>
@@ -223,9 +224,7 @@ export function DestinationDirectory({
       {filteredDestinations.length === 0 ? (
         <div className="px-6 py-12 text-center">
           <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-            {watchlistOnly
-              ? "Your watchlist has no matching destinations yet."
-              : "No destinations match your current filters."}
+            {watchlistOnly ? dict.emptyWatchlist : dict.emptyFilter}
           </p>
           <button
             type="button"
@@ -237,31 +236,33 @@ export function DestinationDirectory({
             }}
             className="mt-3 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
           >
-            Reset filters
+            {dict.resetFilters}
           </button>
         </div>
       ) : (
         <>
           {/* Desktop Table */}
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full text-left text-sm">
-              <caption className="sr-only">
-                Visa requirements by destination country
-              </caption>
+            <table className="w-full text-start text-sm">
+              <caption className="sr-only">{dict.directoryTitle}</caption>
               <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
                 <tr>
-                  <th scope="col" className="px-5 py-3">Destination</th>
-                  <th scope="col" className="px-5 py-3">Region</th>
-                  <th scope="col" className="px-5 py-3">Visa Status</th>
-                  <th scope="col" className="px-5 py-3">Stay / Details</th>
-                  {isCombined && <th scope="col" className="px-5 py-3">Best Via</th>}
-                  <th scope="col" className="px-5 py-3 text-right">Action</th>
+                  <th scope="col" className="px-5 py-3">{dict.colDestination}</th>
+                  <th scope="col" className="px-5 py-3">{dict.colRegion}</th>
+                  <th scope="col" className="px-5 py-3">{dict.colVisaStatus}</th>
+                  <th scope="col" className="px-5 py-3">{dict.colStayDetails}</th>
+                  {isCombined && <th scope="col" className="px-5 py-3">{dict.colBestVia}</th>}
+                  <th scope="col" className="px-5 py-3 text-end">{dict.colAction}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                 {filteredDestinations.map((dest) => {
                   const meta = VISA_CATEGORIES[dest.category];
                   const saved = watchlist.includes(dest.destination_iso3);
+                  const displayName = getCountryName(
+                    dest.destination_iso3,
+                    dest.destination_name
+                  );
                   return (
                     <tr
                       key={dest.destination_iso3}
@@ -272,11 +273,7 @@ export function DestinationDirectory({
                           <button
                             type="button"
                             onClick={() => void toggleWatchlist(dest.destination_iso3)}
-                            aria-label={
-                              saved
-                                ? `Remove ${dest.destination_name} from watchlist`
-                                : `Save ${dest.destination_name} to watchlist`
-                            }
+                            aria-label={`${saved ? dict.remove : dict.save} ${displayName}`}
                             className="rounded-md p-1 text-slate-300 transition-colors hover:bg-amber-50 hover:text-amber-500 dark:text-slate-600 dark:hover:bg-amber-500/10"
                           >
                             <Star
@@ -284,6 +281,7 @@ export function DestinationDirectory({
                                 "h-4 w-4",
                                 saved && "fill-amber-400 text-amber-500"
                               )}
+                              aria-hidden="true"
                             />
                           </button>
                           <span className="text-xl leading-none" aria-hidden="true">
@@ -291,7 +289,7 @@ export function DestinationDirectory({
                           </span>
                           <div>
                             <div className="font-semibold text-slate-900 dark:text-white">
-                              {dest.destination_name}
+                              {displayName}
                             </div>
                             <div className="font-mono text-[11px] text-slate-400">
                               {dest.destination_iso3}
@@ -300,7 +298,7 @@ export function DestinationDirectory({
                         </div>
                       </td>
                       <td className="px-5 py-3 text-slate-600 dark:text-slate-300">
-                        {dest.destination_region ?? "Other"}
+                        {translateRegion(dest.destination_region)}
                       </td>
                       <td className="px-5 py-3">
                         <span
@@ -310,11 +308,11 @@ export function DestinationDirectory({
                           )}
                         >
                           <span className={cn("h-1.5 w-1.5 rounded-full", meta.dotClass)} />
-                          {meta.label}
+                          {dict.categories[dest.category].label}
                         </span>
                       </td>
                       <td className="px-5 py-3 text-slate-600 dark:text-slate-300">
-                        {formatRequirementDetail(
+                        {formatRequirement(
                           dest.category,
                           dest.requirement,
                           dest.days
@@ -327,14 +325,14 @@ export function DestinationDirectory({
                           </span>
                         </td>
                       )}
-                      <td className="px-5 py-3 text-right">
+                      <td className="px-5 py-3 text-end">
                         <button
                           type="button"
                           onClick={() => onExplorePassport(dest.destination_iso3)}
                           className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-indigo-600 transition-colors hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-500/10"
                         >
-                          <span>Explore</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
+                          <span>{dict.explore}</span>
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       </td>
                     </tr>
@@ -349,6 +347,10 @@ export function DestinationDirectory({
             {filteredDestinations.map((dest, idx) => {
               const meta = VISA_CATEGORIES[dest.category];
               const saved = watchlist.includes(dest.destination_iso3);
+              const displayName = getCountryName(
+                dest.destination_iso3,
+                dest.destination_name
+              );
               return (
                 <div
                   key={dest.destination_iso3}
@@ -364,10 +366,10 @@ export function DestinationDirectory({
                       </span>
                       <div className="min-w-0">
                         <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                          {dest.destination_name}
+                          {displayName}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {dest.destination_region ?? "Other"} &middot;{" "}
+                          {translateRegion(dest.destination_region)} &middot;{" "}
                           <span className="font-mono">{dest.destination_iso3}</span>
                         </div>
                       </div>
@@ -375,7 +377,7 @@ export function DestinationDirectory({
                     <button
                       type="button"
                       onClick={() => void toggleWatchlist(dest.destination_iso3)}
-                      aria-label={saved ? "Remove from watchlist" : "Add to watchlist"}
+                      aria-label={`${saved ? dict.remove : dict.save} ${displayName}`}
                       className="rounded-md p-1 text-slate-400"
                     >
                       <Star
@@ -383,6 +385,7 @@ export function DestinationDirectory({
                           "h-4 w-4",
                           saved && "fill-amber-400 text-amber-500"
                         )}
+                        aria-hidden="true"
                       />
                     </button>
                   </div>
@@ -395,13 +398,13 @@ export function DestinationDirectory({
                       )}
                     >
                       <span className={cn("h-1.5 w-1.5 rounded-full", meta.dotClass)} />
-                      {meta.shortLabel}
+                      {dict.categories[dest.category].shortLabel}
                     </span>
                     <span className="truncate text-xs text-slate-600 dark:text-slate-300">
                       {isCombined && grantedBy?.[dest.destination_iso3]
-                        ? `via ${grantedBy[dest.destination_iso3]} · `
+                        ? `${grantedBy[dest.destination_iso3]} · `
                         : ""}
-                      {formatRequirementDetail(
+                      {formatRequirement(
                         dest.category,
                         dest.requirement,
                         dest.days
@@ -414,8 +417,8 @@ export function DestinationDirectory({
                     onClick={() => onExplorePassport(dest.destination_iso3)}
                     className="flex w-full items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white py-1.5 text-xs font-semibold text-indigo-600 transition-colors hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400"
                   >
-                    <span>Explore Passport</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <span>{dict.explorePassport}</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
               );

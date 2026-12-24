@@ -116,7 +116,7 @@
 .skip-link:where(:focus-visible, :active) {
   position: fixed;
   top: 0.75rem;
-  left: 0.75rem;
+  inset-inline-start: 0.75rem;
   z-index: 60;
   border-radius: 0.75rem;
   background-color: #4f46e5;
@@ -188,6 +188,20 @@ dialog[open]::backdrop {
 
     @starting-style {
       transform: translateX(100%);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[dir="rtl"] .mwg-drawer {
+    transform: translateX(-100%);
+  }
+
+  html[dir="rtl"] .mwg-drawer[open] {
+    transform: translateX(0);
+
+    @starting-style {
+      transform: translateX(-100%);
     }
   }
 }

@@ -9,8 +9,9 @@ import {
   geoPath,
 } from "d3-geo";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
+import { useLocale } from "@/components/LocaleProvider";
 import { getCountryCoordinates, getCountryMeta } from "@/lib/countries";
-import { formatRequirementDetail, VISA_CATEGORIES } from "@/lib/utils";
+import { VISA_CATEGORIES } from "@/lib/utils";
 import {
   WORLD_BORDERS_MESH,
   WORLD_COUNTRY_FEATURES,
@@ -270,6 +271,7 @@ export function Globe3D({
   minZoom,
   maxZoom,
 }: Globe3DProps) {
+  const { dict, getCountryName, translateRegion, formatRequirement } = useLocale();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number | null>(null);
   const hoverRafRef = useRef<number | null>(null);
@@ -375,6 +377,10 @@ export function Globe3D({
     grantedBy,
     minZoom,
     maxZoom,
+    dict,
+    getCountryName,
+    translateRegion,
+    formatRequirement,
   });
 
   useEffect(() => {
@@ -396,6 +402,10 @@ export function Globe3D({
       grantedBy,
       minZoom,
       maxZoom,
+      dict,
+      getCountryName,
+      translateRegion,
+      formatRequirement,
     };
   });
 
@@ -1005,15 +1015,17 @@ export function Globe3D({
     const isAntarctica = iso3 === "ATA";
     const category: VisaCategory | "unknown" =
       iso3 === p.passportIso3 ? "own_country" : (dest?.category ?? "unknown");
-    const name = dest?.destination_name ?? meta?.name ?? hit.geoName;
+    const name = iso3
+      ? p.getCountryName(iso3, dest?.destination_name ?? meta?.name ?? hit.geoName)
+      : hit.geoName;
     const iso2 = dest?.destination_iso2 ?? meta?.iso2 ?? null;
     const detail = isAntarctica
-      ? "Antarctic Treaty territory · Expedition permit required (no national visa)"
+      ? p.dict.antarcticDetail
       : dest
-        ? formatRequirementDetail(dest.category, dest.requirement, dest.days)
+        ? p.formatRequirement(dest.category, dest.requirement, dest.days)
         : category === "own_country"
-          ? "Home passport country"
-          : "Data unavailable";
+          ? p.dict.reqHomeCountry
+          : p.dict.unavailable;
     const clickable = isAntarctica
       ? false
       : Boolean(iso3 && (dest || iso3 === p.passportIso3));
@@ -1031,8 +1043,8 @@ export function Globe3D({
       areaKm2: meta?.areaKm2 ?? null,
       capital: meta?.capital ?? null,
       subregion: isAntarctica
-        ? "Antarctic · South Pole"
-        : (meta?.subregion ?? meta?.region ?? null),
+        ? p.dict.antarcticSubregion
+        : p.translateRegion(meta?.subregion ?? meta?.region),
     });
   }
 

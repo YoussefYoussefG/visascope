@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
+import { useLocale } from "@/components/LocaleProvider";
 import {
   getMatchedLocalizedLabel,
   iso2ToFlagEmoji,
@@ -24,6 +25,7 @@ export function PassportCombobox({
   onSelect,
   disabled = false,
 }: PassportComboboxProps) {
+  const { dict, t, getCountryName, translateRegion } = useLocale();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -130,9 +132,9 @@ export function PassportCombobox({
           onKeyDown={handleKeyDown}
           aria-haspopup="listbox"
           aria-expanded={open}
-          aria-label="Select passport country"
+          aria-label={dict.selectPassportAria}
           className={cn(
-            "flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left shadow-xs transition-all hover:border-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600",
+            "flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-start shadow-xs transition-all hover:border-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600",
             open && "border-indigo-500 ring-2 ring-indigo-500/20"
           )}
         >
@@ -142,7 +144,10 @@ export function PassportCombobox({
             </span>
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-slate-900 sm:text-base dark:text-white">
-                {selectedCountry?.name ?? selectedIso3}
+                {getCountryName(
+                  selectedCountry?.iso3 ?? selectedIso3,
+                  selectedCountry?.name
+                )}
               </div>
               <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <span className="font-mono font-medium">
@@ -151,7 +156,9 @@ export function PassportCombobox({
                 {selectedCountry?.region && (
                   <>
                     <span>&middot;</span>
-                    <span className="truncate">{selectedCountry.region}</span>
+                    <span className="truncate">
+                      {translateRegion(selectedCountry.region)}
+                    </span>
                   </>
                 )}
               </div>
@@ -176,15 +183,15 @@ export function PassportCombobox({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Search in any language (Egypt, مصر, 日本)..."
-                aria-label="Filter passports"
+                placeholder={dict.searchAnyLanguage}
+                aria-label={dict.searchAnyLanguage}
                 className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  aria-label="Clear search"
+                  aria-label={dict.clearSearch}
                   className="rounded-md p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -195,12 +202,12 @@ export function PassportCombobox({
             <ul
               ref={listRef}
               role="listbox"
-              aria-label="Passports"
+              aria-label={dict.navExplorer}
               className="max-h-72 overflow-y-auto p-1.5"
             >
               {filteredCountries.length === 0 ? (
                 <li className="px-3 py-6 text-center text-sm text-slate-500 dark:text-slate-400">
-                  No passport found matching &ldquo;{query}&rdquo;
+                  {t("noPassportFound", { query })}
                 </li>
               ) : (
                 filteredCountries.map((country, idx) => {
@@ -216,7 +223,7 @@ export function PassportCombobox({
                         onClick={() => handleSelect(country.iso3)}
                         onMouseEnter={() => setHighlightedIndex(idx)}
                         className={cn(
-                          "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors",
+                          "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-start text-sm transition-colors",
                           isHighlighted
                             ? "bg-slate-100 dark:bg-slate-800"
                             : "hover:bg-slate-50 dark:hover:bg-slate-800/60",
@@ -229,7 +236,7 @@ export function PassportCombobox({
                             {iso2ToFlagEmoji(country.iso2)}
                           </span>
                           <span className="truncate font-medium">
-                            {country.name}
+                            {getCountryName(country.iso3, country.name)}
                           </span>
                           {localizedMatch && (
                             <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -256,8 +263,8 @@ export function PassportCombobox({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-          Quick pick:
+        <span className="me-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+          {dict.quickPick}
         </span>
         {popularCountries.map((country) => {
           const active = country.iso3 === selectedIso3;

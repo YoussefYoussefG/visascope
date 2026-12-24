@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowUpRight, FileCheck2, Globe, Plane, ShieldAlert, Trophy } from "lucide-react";
+import { useLocale } from "@/components/LocaleProvider";
 import { cn, VISA_CATEGORIES } from "@/lib/utils";
 import type { PassportRankingRow, PassportSummary, VisaCategory } from "@/types/database";
 
@@ -22,6 +23,7 @@ export function KpiSummaryBar({
   activeCategory,
   onSelectCategory,
 }: KpiSummaryBarProps) {
+  const { dict, t } = useLocale();
   const total = Math.max(summary.total_destinations, 1);
 
   const cards: Array<{
@@ -47,21 +49,21 @@ export function KpiSummaryBar({
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-100">
-            <Trophy className="h-3.5 w-3.5" />
-            <span>Global Rank</span>
+            <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{dict.globalRank}</span>
           </div>
-          <ArrowUpRight className="h-4 w-4 text-indigo-200 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+          <ArrowUpRight className="h-4 w-4 text-indigo-200 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
         </div>
         <div className="mt-3 flex items-baseline gap-2">
           <span className="font-mono-tabular text-3xl font-bold tracking-tight">
             #{ranking.rank}
           </span>
           <span className="text-xs font-medium text-indigo-200">
-            of {totalPassports}
+            {t("ofTotal", { total: totalPassports })}
           </span>
         </div>
         <div className="mt-2 flex items-center justify-between text-xs text-indigo-100/90">
-          <span>Mobility Score</span>
+          <span>{dict.mobilityScore}</span>
           <span className="font-mono-tabular font-semibold text-white">
             {ranking.mobility_score}
           </span>
@@ -81,7 +83,7 @@ export function KpiSummaryBar({
             aria-pressed={isActive}
             onClick={() => onSelectCategory(isActive ? "all" : key)}
             className={cn(
-              "flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900",
+              "flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-start shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900",
               isActive && meta.cardBorderActive
             )}
           >
@@ -91,7 +93,7 @@ export function KpiSummaryBar({
                   className={cn("h-2.5 w-2.5 rounded-full", meta.dotClass)}
                   aria-hidden="true"
                 />
-                {meta.label}
+                {dict.categories[key].label}
               </span>
               <Icon className={cn("h-4 w-4", meta.textClass)} aria-hidden="true" />
             </div>

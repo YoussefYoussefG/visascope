@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Landmark, Maximize2, Search, X } from "lucide-react";
+import { useLocale } from "@/components/LocaleProvider";
 import { formatAreaKm2 } from "@/lib/countries";
 import { US_STATE_CAPITALS, type UsRegion } from "@/lib/usStates";
 import { cn } from "@/lib/utils";
@@ -17,9 +18,18 @@ const REGION_FILTERS: readonly RegionFilter[] = [
 ];
 
 export function UsStateCapitalsPanel() {
+  const { dict, t } = useLocale();
   const [expanded, setExpanded] = useState(true);
   const [search, setSearch] = useState("");
   const [regionFilter, setRegionFilter] = useState<RegionFilter>("All");
+
+  const regionLabels: Record<RegionFilter, string> = {
+    All: dict.usRegionAll,
+    South: dict.usRegionSouth,
+    West: dict.usRegionWest,
+    Midwest: dict.usRegionMidwest,
+    Northeast: dict.usRegionNortheast,
+  };
 
   const filteredStates = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -39,20 +49,20 @@ export function UsStateCapitalsPanel() {
 
   return (
     <section
-      aria-label="U.S. State Capitals"
+      aria-label={dict.usCapitalsTitle}
       className="mt-4 overflow-hidden rounded-xl border border-amber-200/80 bg-amber-50/40 dark:border-amber-500/25 dark:bg-amber-500/5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
             <Landmark className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-            <span>U.S. State Capitals</span>
+            <span>{dict.usCapitalsTitle}</span>
           </span>
           <span className="rounded-full border border-amber-300/80 bg-white px-2 py-0.5 font-mono-tabular text-[10px] font-semibold text-amber-700 dark:border-amber-500/30 dark:bg-slate-900 dark:text-amber-300">
-            50 States
+            {dict.us50States}
           </span>
           <span className="rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300">
-            Federal Capital: <strong className="font-semibold text-slate-900 dark:text-white">Washington, D.C.</strong>
+            {dict.usFederalCapital}: <strong className="font-semibold text-slate-900 dark:text-white">Washington, D.C.</strong>
           </span>
         </div>
 
@@ -62,7 +72,7 @@ export function UsStateCapitalsPanel() {
           onClick={() => setExpanded((prev) => !prev)}
           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
         >
-          <span>{expanded ? "Collapse" : "Show"}</span>
+          <span>{expanded ? dict.collapse : dict.show}</span>
           {expanded ? (
             <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
@@ -83,18 +93,18 @@ export function UsStateCapitalsPanel() {
               <input
                 type="search"
                 enterKeyHint="search"
-                aria-label="Search U.S. states or capitals"
+                aria-label={dict.usSearchPlaceholder}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search state, code, or capital (e.g. Texas, Austin, CA)..."
-                className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                placeholder={dict.usSearchPlaceholder}
+                className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pe-8 ps-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  aria-label="Clear U.S. state search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  aria-label={dict.clearSearch}
+                  className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -121,7 +131,7 @@ export function UsStateCapitalsPanel() {
                         : "border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-amber-500/40"
                     )}
                   >
-                    {region}{" "}
+                    {regionLabels[region]}{" "}
                     <span className="font-mono-tabular opacity-80">({count})</span>
                   </button>
                 );
@@ -132,7 +142,7 @@ export function UsStateCapitalsPanel() {
           {/* 50-State Responsive Grid */}
           {filteredStates.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-200 bg-white/70 px-4 py-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">
-              No U.S. state or capital matches &ldquo;{search}&rdquo;.
+              {t("usNoMatch", { query: search })}
             </div>
           ) : (
             <div className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto overscroll-contain pr-1 sm:grid-cols-2 lg:grid-cols-4">

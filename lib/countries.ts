@@ -1,4 +1,5 @@
 import worldCountries from "world-countries";
+import { getLocaleOption, type Locale } from "@/lib/i18n";
 import type { CountryRow } from "@/types/database";
 
 export interface CountryMetadata extends CountryRow {
@@ -209,6 +210,18 @@ for (const entry of worldCountries as unknown as RawWorldCountry[]) {
       if (spelling) rawTerms.push(spelling);
     }
   }
+  // Enrich search index with localized names in our 5 supported languages (incl. Hindi)
+  if (meta.iso2) {
+    for (const langTag of ["hi", "zh-Hans", "ar", "es"] as const) {
+      try {
+        const dn = new Intl.DisplayNames([langTag], { type: "region" });
+        const localized = dn.of(meta.iso2);
+        if (localized && localized !== meta.iso2) rawTerms.push(localized);
+      } catch {
+        // ignore environments missing Intl.DisplayNames for a locale
+      }
+    }
+  }
 
   searchIndexByIso3.set(
     iso3,
@@ -246,6 +259,69 @@ if (countryByIso3.has("UNK") && countryByIso3.has("XKX")) {
   if (unk && xkx) {
     unk.areaRank = xkx.areaRank;
   }
+}
+
+const SPECIAL_COUNTRY_NAMES: Record<string, Record<Locale, string>> = {
+  XKX: {
+    en: "Kosovo",
+    zh: "科索沃",
+    hi: "कोसोवो",
+    es: "Kosovo",
+    ar: "كوسوفو",
+  },
+  ATA: {
+    en: "Antarctica",
+    zh: "南极洲",
+    hi: "अंटार्कटिका",
+    es: "Antártida",
+    ar: "القارة القطبية الجنوبية",
+  },
+};
+
+const displayNamesCache = new Map<Locale, Intl.DisplayNames | null>();
+
+function getRegionDisplayNames(locale: Locale): Intl.DisplayNames | null {
+  if (displayNamesCache.has(locale)) {
+    return displayNamesCache.get(locale) ?? null;
+  }
+  try {
+    const bcp47 = getLocaleOption(locale).bcp47;
+    const dn = new Intl.DisplayNames([bcp47], { type: "region" });
+    displayNamesCache.set(locale, dn);
+    return dn;
+  } catch {
+    displayNamesCache.set(locale, null);
+    return null;
+  }
+}
+
+export function getLocalizedCountryName(
+  iso3: string,
+  locale: Locale,
+  fallbackName?: string
+): string {
+  const code = iso3.toUpperCase();
+  if (SPECIAL_COUNTRY_NAMES[code]) {
+    return SPECIAL_COUNTRY_NAMES[code][locale];
+  }
+  const meta = countryByIso3.get(code);
+  if (locale === "en") {
+    return meta?.name ?? fallbackName ?? code;
+  }
+  if (meta?.iso2) {
+    const dn = getRegionDisplayNames(locale);
+    if (dn) {
+      try {
+        const localized = dn.of(meta.iso2);
+        if (localized && localized !== meta.iso2) {
+          return localized;
+        }
+      } catch {
+        // fallback below
+      }
+    }
+  }
+  return meta?.name ?? fallbackName ?? code;
 }
 
 export function getCountryMeta(iso3: string): CountryMetadata {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Users } from "lucide-react";
+import { useLocale } from "@/components/LocaleProvider";
 
 const SESSION_KEY = "visascope_visit_counted_v1";
 
@@ -37,6 +38,7 @@ function fetchOrIncrementVisitors(): Promise<number | null> {
 }
 
 export function VisitorCounter() {
+  const { bcp47, dict, t } = useLocale();
   const [count, setCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -53,12 +55,13 @@ export function VisitorCounter() {
 
   if (count === null) return null;
 
-  const formatted = new Intl.NumberFormat("en-US").format(count);
+  const formatted = new Intl.NumberFormat(bcp47).format(count);
+  const label = t("totalVisitors", { count: formatted });
 
   return (
     <div
-      title={`${formatted} total visitors`}
-      aria-label={`${formatted} total visitors`}
+      title={label}
+      aria-label={label}
       className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
     >
       <span className="relative flex h-2 w-2" aria-hidden="true">
@@ -67,7 +70,7 @@ export function VisitorCounter() {
       </span>
       <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
       <span className="font-mono-tabular">{formatted}</span>
-      <span className="hidden sm:inline">visits</span>
+      <span className="hidden sm:inline">{dict.visits}</span>
     </div>
   );
 }

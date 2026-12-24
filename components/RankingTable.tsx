@@ -14,8 +14,9 @@ import {
   Trophy,
   X,
 } from "lucide-react";
+import { useLocale } from "@/components/LocaleProvider";
 import { iso2ToFlagEmoji, matchesCountrySearch } from "@/lib/countries";
-import { cn, formatTimestamp } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { PassportRankingRow, DataSourceMode } from "@/types/database";
 
 type SortKey =
@@ -41,6 +42,7 @@ export function RankingTable({
   dataSource,
 }: RankingTableProps) {
   const router = useRouter();
+  const { dict, t, getCountryName, translateRegion, formatDate } = useLocale();
   const [search, setSearch] = useState("");
   const [regionFilter, setRegionFilter] = useState("all");
   const [sortKey, setSortKey] = useState<SortKey>("rank");
@@ -120,29 +122,25 @@ export function RankingTable({
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
-              <Trophy className="h-3.5 w-3.5" />
-              <span>Live Global Index</span>
+              <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{dict.liveGlobalIndex}</span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-              Live Passport Ranking
+              {dict.rankingTitle}
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Dynamically calculated across {totalPassports} passports using{" "}
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
-                Mobility Score
-              </span>{" "}
-              (Visa-Free + Visa on Arrival) with dense ranking. Click any row to explore on the map.
+              {t("rankingSubtitle", { total: totalPassports })}
             </p>
           </div>
 
           <div className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-600 md:self-center dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
-            <Clock className="h-4 w-4 text-indigo-500" />
+            <Clock className="h-4 w-4 text-indigo-500" aria-hidden="true" />
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Last Updated
+                {dict.lastUpdated}
               </div>
               <div className="font-medium text-slate-800 dark:text-slate-100">
-                {formatTimestamp(lastUpdated)}
+                {formatDate(lastUpdated)}
               </div>
             </div>
           </div>
@@ -150,10 +148,8 @@ export function RankingTable({
 
         {dataSource === "fallback" && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-            <Database className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              <strong>Preview mode:</strong> Rankings are computed in real time from the Passport Index CSV until Supabase env vars are configured.
-            </span>
+            <Database className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{dict.rankingPreviewNotice}</span>
           </div>
         )}
       </section>
@@ -161,7 +157,7 @@ export function RankingTable({
       {/* Top 3 Podium Cards */}
       {topThree.length > 0 && (
         <section
-          aria-label="Top ranked passports"
+          aria-label={dict.rankingTitle}
           className="grid grid-cols-1 gap-3 sm:grid-cols-3"
         >
           {topThree.map((entry, idx) => (
@@ -169,7 +165,7 @@ export function RankingTable({
               key={entry.passport_iso3}
               type="button"
               onClick={() => router.push(`/?passport=${entry.passport_iso3}`)}
-              className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40"
+              className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-start shadow-xs transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40"
             >
               <div className="flex items-start justify-between gap-2">
                 <span
@@ -178,9 +174,9 @@ export function RankingTable({
                     getRankBadgeClass(entry.rank)
                   )}
                 >
-                  Rank #{entry.rank}
+                  {t("rankBadge", { rank: entry.rank })}
                 </span>
-                <ArrowUpRight className="h-4 w-4 text-slate-400 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-indigo-500" />
+                <ArrowUpRight className="h-4 w-4 text-slate-400 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-indigo-500" aria-hidden="true" />
               </div>
 
               <div className="mt-3 flex items-center gap-3">
@@ -189,20 +185,20 @@ export function RankingTable({
                 </span>
                 <div className="min-w-0">
                   <div className="truncate text-base font-bold text-slate-900 dark:text-white">
-                    {entry.country_name}
+                    {getCountryName(entry.passport_iso3, entry.country_name)}
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {entry.passport_iso3} &middot; {entry.region ?? "Global"}
+                    {entry.passport_iso3} &middot; {translateRegion(entry.region)}
                   </div>
                 </div>
               </div>
 
               <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs dark:border-slate-800">
                 <span className="text-slate-500 dark:text-slate-400">
-                  {idx === 0 ? "Leading Mobility" : "Mobility Score"}
+                  {idx === 0 ? dict.leadingMobility : dict.mobilityScore}
                 </span>
                 <span className="font-mono-tabular font-bold text-indigo-600 dark:text-indigo-400">
-                  {entry.mobility_score} destinations
+                  {t("destinationsCount", { count: entry.mobility_score })}
                 </span>
               </div>
             </button>
@@ -214,49 +210,48 @@ export function RankingTable({
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 p-4 sm:flex-row sm:items-center sm:p-5 dark:border-slate-800">
           <div className="text-sm text-slate-600 dark:text-slate-400">
-            Showing{" "}
-            <span className="font-mono-tabular font-semibold text-slate-900 dark:text-white">
-              {filteredAndSorted.length}
-            </span>{" "}
-            of {totalPassports} passports
+            {t("showingPassports", {
+              shown: filteredAndSorted.length,
+              total: totalPassports,
+            })}
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input
                 type="search"
                 enterKeyHint="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search country (any language)..."
-                aria-label="Search ranking table"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-60 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
+                placeholder={dict.searchRankingPlaceholder}
+                aria-label={dict.searchRankingPlaceholder}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-60 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  aria-label={dict.clearSearch}
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
 
             <div className="relative">
-              <Globe2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Globe2 className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <select
                 value={regionFilter}
                 onChange={(e) => setRegionFilter(e.target.value)}
-                aria-label="Filter by region"
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-44 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
+                aria-label={dict.colRegion}
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-44 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
               >
-                <option value="all">All Regions</option>
+                <option value="all">{dict.allRegions}</option>
                 {regions.map((region) => (
                   <option key={region} value={region}>
-                    {region}
+                    {translateRegion(region)}
                   </option>
                 ))}
               </select>
@@ -265,10 +260,8 @@ export function RankingTable({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <caption className="sr-only">
-              Global passport ranking by mobility score
-            </caption>
+          <table className="w-full min-w-[760px] text-start text-sm">
+            <caption className="sr-only">{dict.rankingTitle}</caption>
             <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
               <tr>
                 <th
@@ -287,7 +280,7 @@ export function RankingTable({
                     onClick={() => handleSort("rank")}
                     className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
                   >
-                    <span>Global Rank</span>
+                    <span>{dict.colGlobalRank}</span>
                     {renderSortIcon("rank")}
                   </button>
                 </th>
@@ -307,7 +300,7 @@ export function RankingTable({
                     onClick={() => handleSort("country_name")}
                     className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
                   >
-                    <span>Country</span>
+                    <span>{dict.colCountry}</span>
                     {renderSortIcon("country_name")}
                   </button>
                 </th>
@@ -327,7 +320,7 @@ export function RankingTable({
                     onClick={() => handleSort("mobility_score")}
                     className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
                   >
-                    <span>Mobility Score</span>
+                    <span>{dict.colMobilityScore}</span>
                     {renderSortIcon("mobility_score")}
                   </button>
                 </th>
@@ -340,14 +333,14 @@ export function RankingTable({
                         : "descending"
                       : "none"
                   }
-                  className="px-4 py-3 text-right sm:px-5"
+                  className="px-4 py-3 text-end sm:px-5"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort("visa_free_count")}
                     className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400"
                   >
-                    <span>Visa-Free</span>
+                    <span>{dict.categories.visa_free.label}</span>
                     {renderSortIcon("visa_free_count")}
                   </button>
                 </th>
@@ -360,14 +353,14 @@ export function RankingTable({
                         : "descending"
                       : "none"
                   }
-                  className="px-4 py-3 text-right sm:px-5"
+                  className="px-4 py-3 text-end sm:px-5"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort("visa_on_arrival_count")}
                     className="inline-flex items-center gap-1 hover:text-sky-600 dark:hover:text-sky-400"
                   >
-                    <span>Visa on Arrival</span>
+                    <span>{dict.categories.visa_on_arrival.label}</span>
                     {renderSortIcon("visa_on_arrival_count")}
                   </button>
                 </th>
@@ -380,14 +373,14 @@ export function RankingTable({
                         : "descending"
                       : "none"
                   }
-                  className="px-4 py-3 text-right sm:px-5"
+                  className="px-4 py-3 text-end sm:px-5"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort("e_visa_count")}
                     className="inline-flex items-center gap-1 hover:text-amber-600 dark:hover:text-amber-400"
                   >
-                    <span>e-Visa</span>
+                    <span>{dict.categories.e_visa.label}</span>
                     {renderSortIcon("e_visa_count")}
                   </button>
                 </th>
@@ -400,14 +393,14 @@ export function RankingTable({
                         : "descending"
                       : "none"
                   }
-                  className="px-4 py-3 text-right sm:px-5"
+                  className="px-4 py-3 text-end sm:px-5"
                 >
                   <button
                     type="button"
                     onClick={() => handleSort("visa_required_count")}
                     className="inline-flex items-center gap-1 hover:text-rose-600 dark:hover:text-rose-400"
                   >
-                    <span>Visa Required</span>
+                    <span>{dict.categories.visa_required.label}</span>
                     {renderSortIcon("visa_required_count")}
                   </button>
                 </th>
@@ -420,7 +413,7 @@ export function RankingTable({
                     colSpan={7}
                     className="px-5 py-12 text-center text-sm text-slate-500 dark:text-slate-400"
                   >
-                    No passports match &ldquo;{search}&rdquo;
+                    {t("noPassportsMatch", { query: search })}
                   </td>
                 </tr>
               ) : (
@@ -434,13 +427,17 @@ export function RankingTable({
                   const voaPct = (row.visa_on_arrival_count / total) * 100;
                   const evPct = (row.e_visa_count / total) * 100;
                   const vrPct = (row.visa_required_count / total) * 100;
+                  const displayName = getCountryName(
+                    row.passport_iso3,
+                    row.country_name
+                  );
 
                   return (
                     <tr
                       key={row.passport_iso3}
                       tabIndex={0}
                       role="link"
-                      aria-label={`View ${row.country_name} passport on the explorer map`}
+                      aria-label={t("clickToExplore", { country: displayName })}
                       onClick={() =>
                         router.push(`/?passport=${row.passport_iso3}`)
                       }
@@ -469,12 +466,14 @@ export function RankingTable({
                           </span>
                           <div>
                             <div className="flex items-center gap-1.5 font-semibold text-slate-900 group-hover:text-indigo-600 dark:text-white dark:group-hover:text-indigo-400">
-                              <span>{row.country_name}</span>
-                              <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+                              <span>{displayName}</span>
+                              <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
                             </div>
                             <div className="text-[11px] text-slate-400">
                               <span className="font-mono">{row.passport_iso3}</span>
-                              {row.region && <span> &middot; {row.region}</span>}
+                              {row.region && (
+                                <span> &middot; {translateRegion(row.region)}</span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -486,7 +485,7 @@ export function RankingTable({
                           </span>
                           <div
                             className="flex h-2 w-28 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
-                            title={`Visa-Free: ${row.visa_free_count}, VoA: ${row.visa_on_arrival_count}, e-Visa: ${row.e_visa_count}, Required: ${row.visa_required_count}`}
+                            title={`${dict.categories.visa_free.label}: ${row.visa_free_count}, ${dict.categories.visa_on_arrival.label}: ${row.visa_on_arrival_count}, ${dict.categories.e_visa.label}: ${row.e_visa_count}, ${dict.categories.visa_required.label}: ${row.visa_required_count}`}
                           >
                             <div
                               className="h-full bg-emerald-500"
@@ -507,16 +506,16 @@ export function RankingTable({
                           </div>
                         </div>
                       </td>
-                      <td className="font-mono-tabular px-4 py-3 text-right font-semibold text-emerald-600 sm:px-5 dark:text-emerald-400">
+                      <td className="font-mono-tabular px-4 py-3 text-end font-semibold text-emerald-600 sm:px-5 dark:text-emerald-400">
                         {row.visa_free_count}
                       </td>
-                      <td className="font-mono-tabular px-4 py-3 text-right font-semibold text-sky-600 sm:px-5 dark:text-sky-400">
+                      <td className="font-mono-tabular px-4 py-3 text-end font-semibold text-sky-600 sm:px-5 dark:text-sky-400">
                         {row.visa_on_arrival_count}
                       </td>
-                      <td className="font-mono-tabular px-4 py-3 text-right font-semibold text-amber-600 sm:px-5 dark:text-amber-400">
+                      <td className="font-mono-tabular px-4 py-3 text-end font-semibold text-amber-600 sm:px-5 dark:text-amber-400">
                         {row.e_visa_count}
                       </td>
-                      <td className="font-mono-tabular px-4 py-3 text-right font-semibold text-rose-600 sm:px-5 dark:text-rose-400">
+                      <td className="font-mono-tabular px-4 py-3 text-end font-semibold text-rose-600 sm:px-5 dark:text-rose-400">
                         {row.visa_required_count}
                       </td>
                     </tr>

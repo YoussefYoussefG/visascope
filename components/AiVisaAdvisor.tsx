@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Send, Sparkles, X } from "lucide-react";
+import { useLocale } from "@/components/LocaleProvider";
 import {
   answerLocallyWithVisaData,
   DEFAULT_FIREBASE_AI_MODEL,
@@ -24,13 +25,6 @@ interface Message {
   text: string;
   engine?: "firebase_ai" | "local";
 }
-
-const SUGGESTED_PROMPTS = [
-  "Where can I travel visa-free in Europe?",
-  "What are my longest visa-free stays?",
-  "Which countries offer e-Visa in Asia?",
-  "Check my watchlist status",
-];
 
 function renderFormattedText(text: string) {
   const lines = text.split("\n");
@@ -78,6 +72,7 @@ export function AiVisaAdvisor({
   watchlist,
   combinedLabels,
 }: AiVisaAdvisorProps) {
+  const { dict, t } = useLocale();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -201,7 +196,7 @@ export function AiVisaAdvisor({
           className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-sky-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:scale-105 hover:shadow-xl"
         >
           <Sparkles className="h-4 w-4" aria-hidden="true" />
-          <span>Ask AI</span>
+          <span>{dict.askAi}</span>
         </button>
       )}
 
@@ -209,14 +204,14 @@ export function AiVisaAdvisor({
       {open && (
         <div
           role="dialog"
-          aria-label="VisaScope AI Advisor"
-          className="fixed bottom-5 right-5 z-50 flex h-[540px] max-h-[82vh] w-[calc(100vw-2.5rem)] max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+          aria-label={dict.aiTitle}
+          className="fixed bottom-5 end-5 z-50 flex h-[540px] max-h-[82vh] w-[calc(100vw-2.5rem)] max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
         >
           <div className="flex items-start justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-indigo-600 to-sky-600 px-4 py-3 text-white dark:border-slate-800">
             <div className="space-y-0.5">
               <div className="flex items-center gap-1.5 text-sm font-bold">
-                <Sparkles className="h-4 w-4" />
-                <span>VisaScope AI Advisor</span>
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span>{dict.aiTitle}</span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-indigo-100">
                 <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono font-semibold">
@@ -225,17 +220,17 @@ export function AiVisaAdvisor({
                 <span>
                   {aiLive
                     ? `Firebase AI Logic · ${DEFAULT_FIREBASE_AI_MODEL}`
-                    : "Instant Local Data Engine"}
+                    : dict.aiLocalEngine}
                 </span>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Close AI Advisor"
+              aria-label={dict.close}
               className="rounded-lg p-1 text-white/80 hover:bg-white/20 hover:text-white"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
@@ -247,17 +242,15 @@ export function AiVisaAdvisor({
             {messages.length === 0 ? (
               <div className="space-y-3">
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Ask anything about visa-free destinations, stay durations,
-                  e-Visa options, or your watchlist for{" "}
-                  <strong>{profileLabel}</strong>.
+                  {t("aiWelcome", { profile: profileLabel })}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {SUGGESTED_PROMPTS.map((prompt) => (
+                  {dict.aiPrompts.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
                       onClick={() => void handleAsk(prompt)}
-                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-start text-xs font-medium text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300"
                     >
                       {prompt}
                     </button>
@@ -271,8 +264,8 @@ export function AiVisaAdvisor({
                   className={cn(
                     "max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed",
                     msg.role === "user"
-                      ? "ml-auto bg-indigo-600 text-white"
-                      : "mr-auto space-y-1 border border-slate-200/80 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-200"
+                      ? "ms-auto bg-indigo-600 text-white"
+                      : "me-auto space-y-1 border border-slate-200/80 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-200"
                   )}
                 >
                   {msg.role === "user" ? (
@@ -281,8 +274,8 @@ export function AiVisaAdvisor({
                     renderFormattedText(msg.text)
                   ) : (
                     <span className="inline-flex items-center gap-1.5 text-slate-400">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Thinking…
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      {dict.aiThinking}
                     </span>
                   )}
                 </div>
@@ -300,17 +293,17 @@ export function AiVisaAdvisor({
             <input
               type="text"
               enterKeyHint="send"
-              aria-label="Ask VisaScope AI Advisor"
+              aria-label={dict.aiTitle}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               disabled={sending}
-              placeholder={`Ask about ${profileLabel} travel rules...`}
+              placeholder={t("aiPlaceholder", { profile: profileLabel })}
               className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
             <button
               type="submit"
               disabled={sending || !input.trim()}
-              aria-label="Send question"
+              aria-label={dict.send}
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white transition-colors hover:bg-indigo-700 disabled:opacity-50"
             >
               {sending ? (

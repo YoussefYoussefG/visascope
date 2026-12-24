@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { AuthProvider } from "@/components/AuthProvider";
+import { LocaleProvider } from "@/components/LocaleProvider";
 import { Navbar } from "@/components/Navbar";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SponsorPopup } from "@/components/SponsorPopup";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { TravelHubDrawer } from "@/components/TravelHubDrawer";
@@ -22,10 +24,10 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "VisaScope — Global Visa Requirements & Live Passport Ranking",
   description:
-    "Explore real-time visa requirements for 199 passports on an interactive world map, track the Live Passport Ranking, analyze global openness, and plan multi-passport trips with AI.",
+    "Explore real-time visa requirements for 199 passports on an interactive world map and 3D globe in 5 languages (English, 中文, हिन्दी, Español, العربية).",
 };
 
-const themeInitScript = `
+const initPrefsScript = `
 (function() {
   try {
     var stored = localStorage.getItem('visa-explorer-theme');
@@ -35,6 +37,19 @@ const themeInitScript = `
     var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     var isDark = override ? override === 'dark' : prefersDark;
     document.documentElement.classList.toggle('dark', isDark);
+
+    var loc = localStorage.getItem('visascope_locale_v1');
+    if (loc !== 'en' && loc !== 'zh' && loc !== 'hi' && loc !== 'es' && loc !== 'ar') {
+      var nav = (navigator.language || '').toLowerCase();
+      if (nav.indexOf('zh') === 0) loc = 'zh';
+      else if (nav.indexOf('hi') === 0) loc = 'hi';
+      else if (nav.indexOf('es') === 0) loc = 'es';
+      else if (nav.indexOf('ar') === 0) loc = 'ar';
+      else loc = 'en';
+    }
+    var bcp = { en: 'en-US', zh: 'zh-Hans', hi: 'hi-IN', es: 'es-ES', ar: 'ar' };
+    document.documentElement.lang = bcp[loc] || 'en-US';
+    document.documentElement.dir = loc === 'ar' ? 'rtl' : 'ltr';
   } catch (e) {}
 })();
 `;
@@ -52,54 +67,25 @@ export default function RootLayout({
     >
       <head>
         <meta name="color-scheme" content="light dark" />
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: initPrefsScript }} />
       </head>
       <body className="flex min-h-screen flex-col font-sans">
-        <a href="#main-content" className="skip-link">
-          Skip to main content
-        </a>
         <ThemeProvider>
-          <AuthProvider>
-            <Navbar />
-            <main
-              id="main-content"
-              tabIndex={-1}
-              className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 focus:outline-none sm:px-6 sm:py-8 lg:px-8"
-            >
-              {children}
-            </main>
-            <footer className="border-t border-slate-200/80 bg-white/60 py-6 text-xs text-slate-500 dark:border-slate-800/80 dark:bg-slate-950/60 dark:text-slate-400">
-              <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 sm:flex-row sm:px-6 lg:px-8">
-                <p>
-                  VisaScope &middot; Next.js 15, Supabase, Firebase &amp; BigQuery Analytics &middot;{" "}
-                  <a
-                    href="https://github.com/ilyankou/passport-index-dataset"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-medium underline decoration-slate-300 underline-offset-2 hover:text-slate-900 dark:decoration-slate-700 dark:hover:text-slate-200"
-                  >
-                    Passport Index Dataset
-                  </a>
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <a
-                    href="https://buymeacoffee.com/focuswithyoussef"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/90 px-3 py-1 text-xs font-bold text-slate-950 shadow-xs transition-colors hover:bg-amber-400"
-                  >
-                    <span aria-hidden="true">☕</span>
-                    <span>Support me on Buy Me a Coffee</span>
-                  </a>
-                  <p>
-                    Verify entry rules with official embassy advisories before travel.
-                  </p>
-                </div>
-              </div>
-            </footer>
-            <TravelHubDrawer />
-            <SponsorPopup />
-          </AuthProvider>
+          <LocaleProvider>
+            <AuthProvider>
+              <Navbar />
+              <main
+                id="main-content"
+                tabIndex={-1}
+                className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 focus:outline-none sm:px-6 sm:py-8 lg:px-8"
+              >
+                {children}
+              </main>
+              <SiteFooter />
+              <TravelHubDrawer />
+              <SponsorPopup />
+            </AuthProvider>
+          </LocaleProvider>
         </ThemeProvider>
       </body>
     </html>
