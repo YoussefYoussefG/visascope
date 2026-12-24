@@ -84,11 +84,13 @@ export function Navbar() {
             href={SPONSOR_URL}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Sponsor on Buy Me a Coffee"
-            className="flex h-9 items-center gap-1.5 rounded-xl border border-amber-300/80 bg-amber-50 px-2.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
+            title="Support me on Buy Me a Coffee"
+            aria-label="Support me on Buy Me a Coffee"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-amber-400 px-2.5 text-xs font-bold text-slate-950 shadow-xs shadow-amber-500/25 transition-all hover:bg-amber-500 sm:px-3"
           >
             <Coffee className="h-4 w-4 shrink-0" />
-            <span className="hidden md:inline">Sponsor</span>
+            <span className="hidden lg:inline">Buy Me a Coffee</span>
+            <span className="hidden sm:inline lg:hidden">Support</span>
           </a>
 
           <button

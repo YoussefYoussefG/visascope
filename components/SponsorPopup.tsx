@@ -4,31 +4,49 @@ import { useEffect, useState } from "react";
 import { Coffee, X } from "lucide-react";
 
 const SPONSOR_URL = "https://buymeacoffee.com/focuswithyoussef";
-const STORAGE_KEY = "visascope_sponsor_popup_dismissed_v1";
-const DELAY_MS = 60_000; // 1 minute
+const DISMISS_KEY = "visascope_sponsor_popup_dismissed_v2";
+const SESSION_START_KEY = "visascope_session_start_v1";
+const DELAY_MS = 45_000; // 45 seconds cumulative session time
 
 export function SponsorPopup() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     try {
-      if (window.localStorage.getItem(STORAGE_KEY) === "1") {
+      if (window.localStorage.getItem(DISMISS_KEY) === "1") {
         return;
       }
     } catch {
-      // ignore storage access errors
+      // ignore storage errors
     }
+
+    // Track cumulative session start time so navigating or refreshing
+    // never resets the countdown back to zero.
+    let sessionStart = Date.now();
+    try {
+      const stored = window.sessionStorage.getItem(SESSION_START_KEY);
+      if (stored && !Number.isNaN(Number(stored))) {
+        sessionStart = Number(stored);
+      } else {
+        window.sessionStorage.setItem(SESSION_START_KEY, String(sessionStart));
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    const elapsed = Date.now() - sessionStart;
+    const remaining = Math.max(0, DELAY_MS - elapsed);
 
     const timer = window.setTimeout(() => {
       try {
-        if (window.localStorage.getItem(STORAGE_KEY) === "1") {
+        if (window.localStorage.getItem(DISMISS_KEY) === "1") {
           return;
         }
       } catch {
-        // ignore storage access errors
+        // ignore storage errors
       }
       setVisible(true);
-    }, DELAY_MS);
+    }, remaining);
 
     return () => window.clearTimeout(timer);
   }, []);
@@ -36,9 +54,9 @@ export function SponsorPopup() {
   function dismissPermanently() {
     setVisible(false);
     try {
-      window.localStorage.setItem(STORAGE_KEY, "1");
+      window.localStorage.setItem(DISMISS_KEY, "1");
     } catch {
-      // ignore storage access errors
+      // ignore storage errors
     }
   }
 
@@ -47,28 +65,28 @@ export function SponsorPopup() {
   return (
     <aside
       role="dialog"
-      aria-label="Support VisaScope"
-      className="fixed bottom-5 left-5 z-40 w-[calc(100vw-2.5rem)] max-w-sm rounded-2xl border border-amber-200/90 bg-white/95 p-4 shadow-xl shadow-slate-900/10 backdrop-blur-md transition-all dark:border-amber-500/30 dark:bg-slate-900/95 dark:shadow-black/40"
+      aria-label="Support VisaScope on Buy Me a Coffee"
+      className="fixed bottom-5 left-5 z-50 w-[calc(100vw-2.5rem)] max-w-sm rounded-2xl border-2 border-amber-400/90 bg-white/95 p-4 shadow-2xl shadow-amber-500/15 backdrop-blur-md transition-all dark:border-amber-400/60 dark:bg-slate-900/95 dark:shadow-black/50"
     >
       <button
         type="button"
         onClick={dismissPermanently}
-        aria-label="Close sponsor message"
+        aria-label="Close support message"
         className="absolute right-3 top-3 rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
       >
         <X className="h-4 w-4" />
       </button>
 
       <div className="flex items-start gap-3 pr-6">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-slate-950 shadow-xs">
           <Coffee className="h-5 w-5" />
         </span>
         <div className="space-y-1">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-            Enjoying VisaScope?
+            Like my work?
           </h2>
           <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-            If this tool helped you plan your travels or explore passports, consider buying me a coffee to support future updates!
+            VisaScope is built and maintained independently for free. If it helped you explore visas or plan a trip, you can support me on Buy Me a Coffee!
           </p>
         </div>
       </div>
@@ -79,17 +97,17 @@ export function SponsorPopup() {
           target="_blank"
           rel="noopener noreferrer"
           onClick={dismissPermanently}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-amber-600 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950"
+          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-xs shadow-amber-500/20 transition-colors hover:bg-amber-500"
         >
-          <Coffee className="h-3.5 w-3.5" />
-          <span>Buy me a coffee</span>
+          <Coffee className="h-3.5 w-3.5 shrink-0" />
+          <span>Support me on Buy Me a Coffee</span>
         </a>
         <button
           type="button"
           onClick={dismissPermanently}
           className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
         >
-          No thanks
+          Close
         </button>
       </div>
     </aside>

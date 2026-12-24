@@ -62,7 +62,7 @@ export default function RootLayout({
               {children}
             </main>
             <footer className="border-t border-slate-200/80 bg-white/60 py-6 text-xs text-slate-500 dark:border-slate-800/80 dark:bg-slate-950/60 dark:text-slate-400">
-              <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6 lg:px-8">
+              <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 sm:flex-row sm:px-6 lg:px-8">
                 <p>
                   VisaScope &middot; Next.js 15, Supabase, Firebase &amp; BigQuery Analytics &middot;{" "}
                   <a
@@ -74,9 +74,20 @@ export default function RootLayout({
                     Passport Index Dataset
                   </a>
                 </p>
-                <p>
-                  Verify entry rules with official embassy advisories before travel.
-                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <a
+                    href="https://buymeacoffee.com/focuswithyoussef"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/90 px-3 py-1 text-xs font-bold text-slate-950 shadow-xs transition-colors hover:bg-amber-400"
+                  >
+                    <span aria-hidden="true">☕</span>
+                    <span>Support me on Buy Me a Coffee</span>
+                  </a>
+                  <p>
+                    Verify entry rules with official embassy advisories before travel.
+                  </p>
+                </div>
               </div>
             </footer>
             <AuthModal />
