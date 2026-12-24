@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { AnalyticsData } from "@/lib/analyticsQueries";
-import { iso2ToFlagEmoji } from "@/lib/countries";
+import { iso2ToFlagEmoji, matchesCountrySearch } from "@/lib/countries";
 import { combineExplorerDatasets } from "@/lib/passportCombiner";
 import { cn, formatTimestamp } from "@/lib/utils";
 import type { CountryRow, ExplorerData } from "@/types/database";
@@ -107,14 +107,13 @@ export function AnalyticsDashboard({
   }, [opennessRankings]);
 
   const filteredOpenness = useMemo(() => {
-    const q = opennessSearch.trim().toLowerCase();
     return opennessRankings.filter((row) => {
       if (opennessRegion !== "all" && row.region !== opennessRegion) return false;
-      if (!q) return true;
-      return (
-        row.destination_name.toLowerCase().includes(q) ||
-        row.destination_iso3.toLowerCase().includes(q)
-      );
+      if (!opennessSearch.trim()) return true;
+      return matchesCountrySearch(row.destination_iso3, opennessSearch, [
+        row.destination_name,
+        row.region,
+      ]);
     });
   }, [opennessRankings, opennessSearch, opennessRegion]);
 

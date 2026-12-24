@@ -2,7 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
-import { iso2ToFlagEmoji, POPULAR_PASSPORTS } from "@/lib/countries";
+import {
+  getMatchedLocalizedLabel,
+  iso2ToFlagEmoji,
+  matchesCountrySearch,
+  POPULAR_PASSPORTS,
+} from "@/lib/countries";
 import { cn } from "@/lib/utils";
 import type { CountryRow } from "@/types/database";
 
@@ -32,16 +37,10 @@ export function PassportCombobox({
   );
 
   const filteredCountries = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return countries;
-    return countries.filter((c) => {
-      return (
-        c.name.toLowerCase().includes(q) ||
-        c.iso3.toLowerCase().includes(q) ||
-        (c.iso2?.toLowerCase().includes(q) ?? false) ||
-        (c.region?.toLowerCase().includes(q) ?? false)
-      );
-    });
+    if (!query.trim()) return countries;
+    return countries.filter((c) =>
+      matchesCountrySearch(c.iso3, query, [c.name, c.iso2, c.region])
+    );
   }, [countries, query]);
 
   const popularCountries = useMemo(() => {
@@ -176,7 +175,7 @@ export function PassportCombobox({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Search passport, ISO code, or region..."
+                placeholder="Search in any language (Egypt, مصر, 日本)..."
                 aria-label="Filter passports"
                 className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500"
               />
@@ -206,6 +205,9 @@ export function PassportCombobox({
                 filteredCountries.map((country, idx) => {
                   const isSelected = country.iso3 === selectedIso3;
                   const isHighlighted = idx === highlightedIndex;
+                  const localizedMatch = query.trim()
+                    ? getMatchedLocalizedLabel(country.iso3, query)
+                    : null;
                   return (
                     <li key={country.iso3} role="option" aria-selected={isSelected}>
                       <button
@@ -228,6 +230,11 @@ export function PassportCombobox({
                           <span className="truncate font-medium">
                             {country.name}
                           </span>
+                          {localizedMatch && (
+                            <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              {localizedMatch}
+                            </span>
+                          )}
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           <span className="font-mono text-xs text-slate-400">

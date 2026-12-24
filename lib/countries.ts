@@ -5,6 +5,32 @@ export interface CountryMetadata extends CountryRow {
   numericId: string | null;
 }
 
+interface RawNamePair {
+  common?: string;
+  official?: string;
+}
+
+interface RawWorldCountry {
+  cca3?: string;
+  cca2?: string;
+  ccn3?: string;
+  name?: {
+    common?: string;
+    official?: string;
+    native?: Record<string, RawNamePair>;
+  };
+  region?: string;
+  subregion?: string;
+  altSpellings?: string[];
+  translations?: Record<string, RawNamePair>;
+}
+
+interface CountrySearchEntry {
+  rawTerms: string[];
+  normalizedTerms: string[];
+  englishNormalized: string;
+}
+
 const CUSTOM_COUNTRY_OVERRIDES: Record<string, CountryMetadata> = {
   XKX: {
     iso3: "XKX",
@@ -22,10 +48,107 @@ const GEO_NAME_TO_ISO3: Record<string, string> = {
   Somaliland: "SOM",
 };
 
+// Colloquial, native, and alternate spellings across Arabic & major world languages
+const EXTRA_MULTILINGUAL_ALIASES: Record<string, string[]> = {
+  EGY: ["مصر", "ام الدنيا", "Misr", "Masr", "Egypte"],
+  USA: ["أمريكا", "امريكا", "الولايات المتحدة الامريكية", "America", "US", "USA"],
+  GBR: ["بريطانيا", "إنجلترا", "انجلترا", "المملكة المتحدة", "UK", "Britain", "England"],
+  ARE: ["الإمارات", "الامارات", "UAE", "Emirates", "دبي"],
+  SAU: ["السعودية", "السعوديه", "المملكة العربية السعودية", "KSA", "Saudi"],
+  DEU: ["ألمانيا", "المانيا", "Deutschland", "Allemagne"],
+  FRA: ["فرنسا", "France"],
+  ITA: ["إيطاليا", "ايطاليا", "Italia"],
+  ESP: ["إسبانيا", "اسبانيا", "España"],
+  TUR: ["تركيا", "Turkey", "Türkiye"],
+  NLD: ["هولندا", "Holland", "Netherlands"],
+  KOR: ["كوريا", "كوريا الجنوبية", "South Korea", "한국"],
+  PRK: ["كوريا الشمالية", "North Korea"],
+  JPN: ["اليابان", "日本", "Nippon", "Nihon"],
+  CHN: ["الصين", "中国"],
+  RUS: ["روسيا", "Россия"],
+  GRC: ["اليونان", "Ελλάδα"],
+  CHE: ["سويسرا", "Schweiz", "Suisse"],
+  AUT: ["النمسا", "Österreich"],
+  CZE: ["التشيك", "Czech Republic"],
+  PSE: ["فلسطين", "Palestine"],
+  XKX: ["كوسوفو", "Kosovo", "Kosova"],
+  MAR: ["المغرب"],
+  DZA: ["الجزائر"],
+  TUN: ["تونس"],
+  LBY: ["ليبيا"],
+  SDN: ["السودان"],
+  JOR: ["الأردن", "الاردن"],
+  LBN: ["لبنان"],
+  SYR: ["سوريا"],
+  IRQ: ["العراق"],
+  KWT: ["الكويت"],
+  QAT: ["قطر"],
+  BHR: ["البحرين"],
+  OMN: ["عمان", "سلطنة عمان"],
+  YEM: ["اليمن"],
+};
+
+/**
+ * Normalizes text across Latin diacritics, Turkish dotted/dotless i,
+ * and Arabic orthographic variants (tashkeel, alef, taa marbuta, yaa, hamza).
+ */
+export function normalizeSearchText(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/ı/g, "i")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/\s+/g, " ");
+}
+
+function buildSearchEntry(
+  iso3: string,
+  meta: CountryMetadata,
+  extraRawTerms: string[],
+  subregion?: string
+): CountrySearchEntry {
+  const rawSet = new Set<string>();
+  const normSet = new Set<string>();
+
+  const pushTerm = (term?: string | null) => {
+    if (!term) return;
+    const trimmed = term.trim();
+    if (!trimmed) return;
+    rawSet.add(trimmed);
+    const norm = normalizeSearchText(trimmed);
+    if (norm) normSet.add(norm);
+  };
+
+  pushTerm(meta.name);
+  for (const t of extraRawTerms) pushTerm(t);
+  for (const t of EXTRA_MULTILINGUAL_ALIASES[iso3] ?? []) pushTerm(t);
+
+  // Add codes & geographic tags to normalized matching only
+  for (const codeOrTag of [iso3, meta.iso2, meta.region, subregion]) {
+    if (!codeOrTag) continue;
+    const norm = normalizeSearchText(codeOrTag);
+    if (norm) normSet.add(norm);
+  }
+
+  return {
+    rawTerms: Array.from(rawSet),
+    normalizedTerms: Array.from(normSet),
+    englishNormalized: normalizeSearchText(meta.name),
+  };
+}
+
 const countryByIso3 = new Map<string, CountryMetadata>();
 const iso3ByNumericId = new Map<string, string>();
+const searchIndexByIso3 = new Map<string, CountrySearchEntry>();
 
-for (const entry of worldCountries) {
+for (const entry of worldCountries as unknown as RawWorldCountry[]) {
   const iso3 = entry.cca3?.toUpperCase();
   if (!iso3) continue;
 
@@ -42,6 +165,31 @@ for (const entry of worldCountries) {
   if (numericId) {
     iso3ByNumericId.set(numericId, iso3);
   }
+
+  const rawTerms: string[] = [];
+  if (entry.name?.official) rawTerms.push(entry.name.official);
+  if (entry.name?.native) {
+    for (const pair of Object.values(entry.name.native)) {
+      if (pair?.common) rawTerms.push(pair.common);
+      if (pair?.official) rawTerms.push(pair.official);
+    }
+  }
+  if (entry.translations) {
+    for (const pair of Object.values(entry.translations)) {
+      if (pair?.common) rawTerms.push(pair.common);
+      if (pair?.official) rawTerms.push(pair.official);
+    }
+  }
+  if (entry.altSpellings) {
+    for (const spelling of entry.altSpellings) {
+      if (spelling) rawTerms.push(spelling);
+    }
+  }
+
+  searchIndexByIso3.set(
+    iso3,
+    buildSearchEntry(iso3, meta, rawTerms, entry.subregion)
+  );
 }
 
 for (const [iso3, meta] of Object.entries(CUSTOM_COUNTRY_OVERRIDES)) {
@@ -49,6 +197,10 @@ for (const [iso3, meta] of Object.entries(CUSTOM_COUNTRY_OVERRIDES)) {
   if (meta.numericId) {
     iso3ByNumericId.set(meta.numericId, iso3);
   }
+  searchIndexByIso3.set(
+    iso3,
+    buildSearchEntry(iso3, meta, ["Kosovo", "Kosova", "Republika e Kosovës"], "Southeast Europe")
+  );
 }
 
 export function getCountryMeta(iso3: string): CountryMetadata {
@@ -87,6 +239,97 @@ export function iso2ToFlagEmoji(iso2?: string | null): string {
   const codePoints = [...upper].map((char) => 127397 + char.charCodeAt(0));
   if (codePoints.some((cp) => cp < 127462 || cp > 127487)) return "🏳️";
   return String.fromCodePoint(...codePoints);
+}
+
+/**
+ * Matches a country by English name, ISO codes, region, native names,
+ * 23-language world-countries translations, and Arabic/international aliases.
+ */
+export function matchesCountrySearch(
+  iso3: string,
+  query: string,
+  extraText?: Array<string | null | undefined>
+): boolean {
+  const q = normalizeSearchText(query);
+  if (!q) return true;
+
+  const code = iso3.toUpperCase();
+  if (normalizeSearchText(code).includes(q)) return true;
+
+  if (extraText) {
+    for (const field of extraText) {
+      if (field && normalizeSearchText(field).includes(q)) {
+        return true;
+      }
+    }
+  }
+
+  const entry = searchIndexByIso3.get(code);
+  if (!entry) return false;
+  return entry.normalizedTerms.some((term) => term.includes(q));
+}
+
+/**
+ * When a query matched a country via a non-English/localized name rather than
+ * its English display name or ISO code, returns that localized label for display.
+ */
+export function getMatchedLocalizedLabel(
+  iso3: string,
+  query: string
+): string | null {
+  const q = normalizeSearchText(query);
+  if (!q) return null;
+
+  const code = iso3.toUpperCase();
+  const meta = countryByIso3.get(code);
+  const entry = searchIndexByIso3.get(code);
+  if (!meta || !entry) return null;
+
+  if (
+    entry.englishNormalized.includes(q) ||
+    normalizeSearchText(code).includes(q) ||
+    (meta.iso2 && normalizeSearchText(meta.iso2).includes(q))
+  ) {
+    return null;
+  }
+
+  for (const rawTerm of entry.rawTerms) {
+    if (normalizeSearchText(rawTerm).includes(q)) {
+      return rawTerm;
+    }
+  }
+  return null;
+}
+
+const NON_LATIN_REGEX = /[^\u0000-\u024F]/;
+
+/**
+ * Detects a country mentioned inside natural-language text in any supported language.
+ * Prefers longer matches to avoid short false positives.
+ */
+export function findCountryIso3InText(text: string): string | null {
+  const normalizedText = normalizeSearchText(text);
+  if (!normalizedText) return null;
+
+  let bestIso3: string | null = null;
+  let bestLen = 0;
+
+  for (const [iso3, entry] of searchIndexByIso3.entries()) {
+    for (const rawTerm of entry.rawTerms) {
+      const normTerm = normalizeSearchText(rawTerm);
+      if (!normTerm) continue;
+      const isNonLatin = NON_LATIN_REGEX.test(normTerm);
+      const minLen = isNonLatin ? 2 : 4;
+      if (normTerm.length < minLen) continue;
+
+      if (normalizedText.includes(normTerm) && normTerm.length > bestLen) {
+        bestIso3 = iso3;
+        bestLen = normTerm.length;
+      }
+    }
+  }
+
+  return bestIso3 === "UNK" ? "XKX" : bestIso3;
 }
 
 export const POPULAR_PASSPORTS = ["EGY", "USA", "SGP", "DEU", "JPN", "GBR", "ARE"] as const;

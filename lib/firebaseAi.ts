@@ -1,6 +1,7 @@
 "use client";
 
 import { getAI, getGenerativeModel, GoogleAIBackend } from "firebase/ai";
+import { findCountryIso3InText } from "@/lib/countries";
 import { getFirebaseApp, isFirebaseConfigured } from "@/lib/firebase";
 import { formatRequirementDetail, VISA_CATEGORIES } from "@/lib/utils";
 import type { ExplorerData, VisaDestinationItem } from "@/types/database";
@@ -157,12 +158,11 @@ export function answerLocallyWithVisaData(
     rk.match.some((kw) => q.includes(kw))
   )?.region;
 
-  // 1. Specific country lookup
-  const mentionedCountry = nonOwn.find(
-    (d) =>
-      d.destination_name.length >= 4 &&
-      q.includes(d.destination_name.toLowerCase())
-  );
+  // 1. Specific country lookup (supports any language, e.g. مصر, ألمانيا, 日本)
+  const detectedIso3 = findCountryIso3InText(question);
+  const mentionedCountry = detectedIso3
+    ? nonOwn.find((d) => d.destination_iso3 === detectedIso3)
+    : undefined;
   if (mentionedCountry) {
     const cat = VISA_CATEGORIES[mentionedCountry.category];
     const detail = formatRequirementDetail(

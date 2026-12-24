@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, Globe2, Search, Star, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
-import { iso2ToFlagEmoji } from "@/lib/countries";
+import { iso2ToFlagEmoji, matchesCountrySearch } from "@/lib/countries";
 import {
   cn,
   FILTERABLE_CATEGORIES,
@@ -52,7 +52,6 @@ export function DestinationDirectory({
   }, [nonOwnDestinations]);
 
   const filteredDestinations = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return nonOwnDestinations.filter((d) => {
       if (watchlistOnly && !watchlist.includes(d.destination_iso3)) {
         return false;
@@ -63,13 +62,12 @@ export function DestinationDirectory({
       if (regionFilter !== "all" && d.destination_region !== regionFilter) {
         return false;
       }
-      if (!q) return true;
-      return (
-        d.destination_name.toLowerCase().includes(q) ||
-        d.destination_iso3.toLowerCase().includes(q) ||
-        (d.destination_region?.toLowerCase().includes(q) ?? false) ||
-        d.requirement.toLowerCase().includes(q)
-      );
+      if (!search.trim()) return true;
+      return matchesCountrySearch(d.destination_iso3, search, [
+        d.destination_name,
+        d.destination_region,
+        d.requirement,
+      ]);
     });
   }, [nonOwnDestinations, activeCategory, regionFilter, search, watchlistOnly, watchlist]);
 
@@ -110,7 +108,7 @@ export function DestinationDirectory({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search destination..."
+                placeholder="Search destination (any language)..."
                 aria-label="Search destinations"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-56 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
               />

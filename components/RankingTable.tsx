@@ -14,7 +14,7 @@ import {
   Trophy,
   X,
 } from "lucide-react";
-import { iso2ToFlagEmoji } from "@/lib/countries";
+import { iso2ToFlagEmoji, matchesCountrySearch } from "@/lib/countries";
 import { cn, formatTimestamp } from "@/lib/utils";
 import type { PassportRankingRow, DataSourceMode } from "@/types/database";
 
@@ -57,15 +57,13 @@ export function RankingTable({
   const topThree = useMemo(() => rankings.slice(0, 3), [rankings]);
 
   const filteredAndSorted = useMemo(() => {
-    const q = search.trim().toLowerCase();
     const filtered = rankings.filter((r) => {
       if (regionFilter !== "all" && r.region !== regionFilter) return false;
-      if (!q) return true;
-      return (
-        r.country_name.toLowerCase().includes(q) ||
-        r.passport_iso3.toLowerCase().includes(q) ||
-        (r.region?.toLowerCase().includes(q) ?? false)
-      );
+      if (!search.trim()) return true;
+      return matchesCountrySearch(r.passport_iso3, search, [
+        r.country_name,
+        r.region,
+      ]);
     });
 
     return [...filtered].sort((a, b) => {
@@ -230,7 +228,7 @@ export function RankingTable({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search country or ISO3..."
+                placeholder="Search country (any language)..."
                 aria-label="Search ranking table"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-60 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
               />
