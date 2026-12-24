@@ -43,6 +43,7 @@ interface SignUpResult {
 interface AuthContextValue {
   user: AuthUser | null;
   authProvider: AuthProviderKind;
+  googleAuthEnabled: boolean;
   firebaseConfigured: boolean;
   authLoading: boolean;
   storageMode: StorageMode;
@@ -109,6 +110,7 @@ function writeLocalHub(state: LocalHubState) {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [authProvider, setAuthProvider] = useState<AuthProviderKind>("none");
+  const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [savedPassports, setSavedPassports] = useState<string[]>([]);
@@ -124,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (isFirebaseConfigured()) {
       setAuthProvider("firebase");
+      setGoogleAuthEnabled(true);
       const auth = getFirebaseAuth();
       if (!auth) {
         setAuthLoading(false);
@@ -148,6 +151,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuthProvider("supabase");
       const supabase = createBrowserSupabaseClient();
       let active = true;
+
+      // Live-detect whether Google OAuth is enabled in Supabase Dashboard
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (supabaseUrl && supabaseKey) {
+        void fetch(`${supabaseUrl}/auth/v1/settings`, {
+          headers: { apikey: supabaseKey },
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((settings: { external?: { google?: boolean } } | null) => {
+            if (!active) return;
+            setGoogleAuthEnabled(Boolean(settings?.external?.google));
+          })
+          .catch(() => {
+            if (!active) return;
+            setGoogleAuthEnabled(false);
+          });
+      }
 
       void supabase.auth.getUser().then(({ data }) => {
         if (!active) return;
@@ -381,6 +402,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     if (authProvider === "supabase") {
+      if (!googleAuthEnabled) {
+        throw new Error(
+          "Google sign-in is not enabled yet in Supabase. Enable Google under Authentication → Providers in your Supabase Dashboard."
+        );
+      }
       const supabase = createBrowserSupabaseClient();
       const nextPath = `${window.location.pathname}${window.location.search}`;
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
@@ -408,7 +434,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     throw new Error("Authentication is not configured.");
-  }, [authProvider]);
+  }, [authProvider, googleAuthEnabled]);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
@@ -494,6 +520,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         authProvider,
+        googleAuthEnabled,
         firebaseConfigured: authProvider === "firebase",
         authLoading,
         storageMode,
