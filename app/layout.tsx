@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import { AuthModal } from "@/components/AuthModal";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Navbar } from "@/components/Navbar";
+import { SponsorPopup } from "@/components/SponsorPopup";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { TravelHubDrawer } from "@/components/TravelHubDrawer";
 import "./globals.css";
@@ -80,6 +81,7 @@ export default function RootLayout({
             </footer>
             <AuthModal />
             <TravelHubDrawer />
+            <SponsorPopup />
           </AuthProvider>
         </ThemeProvider>
       </body>

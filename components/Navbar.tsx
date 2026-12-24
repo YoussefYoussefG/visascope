@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   Bookmark,
+  Coffee,
   Globe2,
   LogIn,
   Moon,
@@ -15,6 +16,8 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import { useTheme } from "@/components/ThemeProvider";
 import { cn } from "@/lib/utils";
+
+const SPONSOR_URL = "https://buymeacoffee.com/focuswithyoussef";
 
 const NAV_ITEMS = [
   { href: "/", label: "Explorer", icon: Globe2 },
@@ -72,6 +75,17 @@ export function Navbar() {
               );
             })}
           </nav>
+
+          <a
+            href={SPONSOR_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Sponsor on Buy Me a Coffee"
+            className="flex h-9 items-center gap-1.5 rounded-xl border border-amber-300/80 bg-amber-50 px-2.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
+          >
+            <Coffee className="h-4 w-4 shrink-0" />
+            <span className="hidden md:inline">Sponsor</span>
+          </a>
 
           <button
             type="button"
