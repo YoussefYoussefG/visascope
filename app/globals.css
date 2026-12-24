@@ -153,38 +153,6 @@ dialog[open]::backdrop {
   }
 }
 
-.mwg-modal {
-  margin: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  opacity: 0;
-  transition-property: opacity, transform, display, overlay;
-  transition-duration: 0.22s;
-  transition-timing-function: ease-out;
-  transition-behavior: allow-discrete;
-
-  @media (prefers-reduced-motion: no-preference) {
-    transform: scale(0.96) translateY(6px);
-  }
-}
-
-.mwg-modal[open] {
-  opacity: 1;
-
-  @starting-style {
-    opacity: 0;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    transform: scale(1) translateY(0);
-
-    @starting-style {
-      transform: scale(0.96) translateY(6px);
-    }
-  }
-}
-
 .mwg-drawer {
   margin: 0;
   margin-inline-start: auto;
@@ -225,7 +193,6 @@ dialog[open]::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mwg-modal,
   .mwg-drawer,
   dialog::backdrop {
     transition-duration: 0.1s;

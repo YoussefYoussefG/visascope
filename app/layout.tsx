@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
-import { AuthModal } from "@/components/AuthModal";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Navbar } from "@/components/Navbar";
 import { SponsorPopup } from "@/components/SponsorPopup";
@@ -98,7 +97,6 @@ export default function RootLayout({
                 </div>
               </div>
             </footer>
-            <AuthModal />
             <TravelHubDrawer />
             <SponsorPopup />
           </AuthProvider>

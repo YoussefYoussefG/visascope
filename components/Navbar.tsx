@@ -7,11 +7,9 @@ import {
   Bookmark,
   Coffee,
   Globe2,
-  LogIn,
   Moon,
   Sun,
   Trophy,
-  UserCircle2,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useTheme } from "@/components/ThemeProvider";
@@ -29,7 +27,7 @@ const NAV_ITEMS = [
 export function Navbar() {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
-  const { user, authProvider, watchlist, hubOpen, openHub, openAuthModal } = useAuth();
+  const { watchlist, hubOpen, openHub } = useAuth();
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85">
@@ -110,32 +108,6 @@ export function Navbar() {
               </span>
             )}
           </button>
-
-          {authProvider !== "none" && (
-            <button
-              type="button"
-              onClick={user ? openHub : openAuthModal}
-              aria-label={user ? "Account menu" : "Sign in"}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              {user ? (
-                <>
-                  <UserCircle2
-                    className="h-4 w-4 text-emerald-500"
-                    aria-hidden="true"
-                  />
-                  <span className="hidden max-w-[90px] truncate lg:inline">
-                    {user.displayName || user.email?.split("@")[0] || "Account"}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <LogIn className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden lg:inline">Sign In</span>
-                </>
-              )}
-            </button>
-          )}
 
           <button
             type="button"
