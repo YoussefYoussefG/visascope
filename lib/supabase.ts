@@ -29,7 +29,7 @@ export function createBrowserSupabaseClient(): SupabaseClient<Database> {
   return createBrowserClient(url, anonKey) as unknown as SupabaseClient<Database>;
 }
 
-export async function createServerSupabaseClient() {
+export async function createServerSupabaseClient(): Promise<SupabaseClient<Database>> {
   const { cookies } = await import("next/headers");
   const cookieStore = await cookies();
 
@@ -42,7 +42,7 @@ export async function createServerSupabaseClient() {
     );
   }
 
-  return createServerClient<Database>(url, anonKey, {
+  return createServerClient(url, anonKey, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -63,7 +63,7 @@ export async function createServerSupabaseClient() {
         }
       },
     },
-  });
+  }) as unknown as SupabaseClient<Database>;
 }
 
 export function createPublicSupabaseClient() {

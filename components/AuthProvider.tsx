@@ -371,14 +371,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signInWithGoogle = useCallback(async () => {
-    if (authProvider !== "firebase") {
-      throw new Error("Google sign-in requires Firebase Auth configuration.");
+    if (authProvider === "firebase") {
+      const auth = getFirebaseAuth();
+      if (!auth) throw new Error("Firebase is not configured.");
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
+      setAuthModalOpen(false);
+      return;
     }
-    const auth = getFirebaseAuth();
-    if (!auth) throw new Error("Firebase is not configured.");
-    const provider = new GoogleAuthProvider();
-    await signInWithPopup(auth, provider);
-    setAuthModalOpen(false);
+
+    if (authProvider === "supabase") {
+      const supabase = createBrowserSupabaseClient();
+      const nextPath = `${window.location.pathname}${window.location.search}`;
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+        nextPath
+      )}`;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo,
+          queryParams: {
+            access_type: "offline",
+            prompt: "select_account",
+          },
+        },
+      });
+      if (error) {
+        if (error.message.toLowerCase().includes("provider is not enabled")) {
+          throw new Error(
+            "Google sign-in is not enabled yet in Supabase. Enable Google under Authentication → Providers in your Supabase Dashboard."
+          );
+        }
+        throw new Error(error.message);
+      }
+      return;
+    }
+
+    throw new Error("Authentication is not configured.");
   }, [authProvider]);
 
   const signInWithEmail = useCallback(
