@@ -45,6 +45,12 @@ export type UserTravelHubRow = {
   updated_at: string;
 };
 
+export type SiteMetricRow = {
+  key: string;
+  count: number;
+  updated_at: string;
+};
+
 export interface VisaDestinationItem {
   destination_iso3: string;
   destination_iso2: string | null;
@@ -154,6 +160,20 @@ export type Database = {
         };
         Relationships: [];
       };
+      site_metrics: {
+        Row: SiteMetricRow;
+        Insert: {
+          key: string;
+          count?: number;
+          updated_at?: string;
+        };
+        Update: {
+          key?: string;
+          count?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       live_passport_rankings: {
@@ -162,7 +182,10 @@ export type Database = {
       };
     };
     Functions: {
-      [_ in never]: never;
+      increment_site_visitors: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
     };
     Enums: {
       [_ in never]: never;

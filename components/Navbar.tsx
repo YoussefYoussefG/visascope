@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useTheme } from "@/components/ThemeProvider";
+import { VisitorCounter } from "@/components/VisitorCounter";
 import { cn } from "@/lib/utils";
 
 const SPONSOR_URL = "https://buymeacoffee.com/focuswithyoussef";
@@ -33,22 +34,25 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
-        <Link
-          href="/"
-          className="group flex shrink-0 items-center gap-2 text-slate-900 dark:text-white"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-sky-500 text-white shadow-sm shadow-indigo-500/20 transition-transform duration-200 group-hover:scale-105">
-            <Globe2 className="h-5 w-5" />
-          </span>
-          <div className="hidden flex-col leading-none md:flex">
-            <span className="text-sm font-bold tracking-tight sm:text-base">
-              VisaScope
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <Link
+            href="/"
+            className="group flex shrink-0 items-center gap-2 text-slate-900 dark:text-white"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-sky-500 text-white shadow-sm shadow-indigo-500/20 transition-transform duration-200 group-hover:scale-105">
+              <Globe2 className="h-5 w-5" />
             </span>
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Global Passport Intelligence
-            </span>
-          </div>
-        </Link>
+            <div className="hidden flex-col leading-none md:flex">
+              <span className="text-sm font-bold tracking-tight sm:text-base">
+                VisaScope
+              </span>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Global Passport Intelligence
+              </span>
+            </div>
+          </Link>
+          <VisitorCounter />
+        </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
           <nav

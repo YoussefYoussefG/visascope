@@ -150,3 +150,46 @@ CREATE POLICY "Users can delete own travel hub"
   ON public.user_travel_hub FOR DELETE
   TO authenticated
   USING ((select auth.uid()) = user_id);
+
+-- 6. Site Metrics & Atomic Visitor Counter
+CREATE TABLE IF NOT EXISTS public.site_metrics (
+  key TEXT PRIMARY KEY,
+  count BIGINT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE public.site_metrics IS 'Global site counters (e.g., total_visitors) updated via atomic RPC.';
+
+INSERT INTO public.site_metrics (key, count)
+VALUES ('total_visitors', 0)
+ON CONFLICT (key) DO NOTHING;
+
+ALTER TABLE public.site_metrics ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow public read access on site_metrics" ON public.site_metrics;
+CREATE POLICY "Allow public read access on site_metrics"
+  ON public.site_metrics FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+CREATE OR REPLACE FUNCTION public.increment_site_visitors()
+RETURNS BIGINT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  new_count BIGINT;
+BEGIN
+  INSERT INTO public.site_metrics (key, count, updated_at)
+  VALUES ('total_visitors', 1, now())
+  ON CONFLICT (key) DO UPDATE
+  SET count = public.site_metrics.count + 1,
+      updated_at = now()
+  RETURNING count INTO new_count;
+
+  RETURN new_count;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.increment_site_visitors() TO anon, authenticated;
