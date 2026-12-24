@@ -5,6 +5,10 @@ export interface CountryMetadata extends CountryRow {
   numericId: string | null;
   /** GeoJSON coordinate order: [longitude, latitude] */
   coordinates: [number, number] | null;
+  areaKm2: number | null;
+  areaRank: number | null;
+  subregion: string | null;
+  capital: string | null;
 }
 
 interface RawNamePair {
@@ -26,6 +30,8 @@ interface RawWorldCountry {
   altSpellings?: string[];
   translations?: Record<string, RawNamePair>;
   latlng?: [number, number];
+  area?: number;
+  capital?: string[];
 }
 
 interface CountrySearchEntry {
@@ -42,6 +48,10 @@ const CUSTOM_COUNTRY_OVERRIDES: Record<string, CountryMetadata> = {
     region: "Europe",
     numericId: null,
     coordinates: [20.903, 42.6026],
+    areaKm2: 10908,
+    areaRank: null,
+    subregion: "Southeast Europe",
+    capital: "Pristina",
   },
 };
 
@@ -168,6 +178,11 @@ for (const entry of worldCountries as unknown as RawWorldCountry[]) {
     region: entry.region || "Other",
     numericId,
     coordinates,
+    areaKm2: typeof entry.area === "number" && entry.area > 0 ? entry.area : null,
+    areaRank: null,
+    subregion: entry.subregion || null,
+    capital:
+      Array.isArray(entry.capital) && entry.capital[0] ? entry.capital[0] : null,
   };
 
   countryByIso3.set(iso3, meta);
@@ -212,6 +227,27 @@ for (const [iso3, meta] of Object.entries(CUSTOM_COUNTRY_OVERRIDES)) {
   );
 }
 
+// Compute 1-based global area rank (excluding duplicate UNK when XKX override exists)
+const rankedByArea = Array.from(countryByIso3.values())
+  .filter(
+    (entry) =>
+      entry.areaKm2 !== null &&
+      !(entry.iso3 === "UNK" && countryByIso3.has("XKX"))
+  )
+  .toSorted((a, b) => (b.areaKm2 ?? 0) - (a.areaKm2 ?? 0));
+
+rankedByArea.forEach((entry, index) => {
+  entry.areaRank = index + 1;
+});
+
+if (countryByIso3.has("UNK") && countryByIso3.has("XKX")) {
+  const unk = countryByIso3.get("UNK");
+  const xkx = countryByIso3.get("XKX");
+  if (unk && xkx) {
+    unk.areaRank = xkx.areaRank;
+  }
+}
+
 export function getCountryMeta(iso3: string): CountryMetadata {
   const code = iso3.toUpperCase();
   const found = countryByIso3.get(code);
@@ -223,7 +259,44 @@ export function getCountryMeta(iso3: string): CountryMetadata {
     region: "Other",
     numericId: null,
     coordinates: null,
+    areaKm2: null,
+    areaRank: null,
+    subregion: null,
+    capital: null,
   };
+}
+
+const EARTH_LAND_AREA_KM2 = 148_940_000;
+
+export function formatAreaKm2(areaKm2: number | null | undefined): string {
+  if (typeof areaKm2 !== "number" || !Number.isFinite(areaKm2) || areaKm2 <= 0) {
+    return "N/A";
+  }
+  if (areaKm2 < 10) {
+    return `${areaKm2.toLocaleString("en-US", { maximumFractionDigits: 2 })} km²`;
+  }
+  return `${Math.round(areaKm2).toLocaleString("en-US")} km²`;
+}
+
+export function formatAreaSqMi(areaKm2: number | null | undefined): string {
+  if (typeof areaKm2 !== "number" || !Number.isFinite(areaKm2) || areaKm2 <= 0) {
+    return "N/A";
+  }
+  const sqMi = areaKm2 * 0.386102;
+  if (sqMi < 10) {
+    return `${sqMi.toLocaleString("en-US", { maximumFractionDigits: 2 })} mi²`;
+  }
+  return `${Math.round(sqMi).toLocaleString("en-US")} mi²`;
+}
+
+export function formatLandSharePct(areaKm2: number | null | undefined): string {
+  if (typeof areaKm2 !== "number" || !Number.isFinite(areaKm2) || areaKm2 <= 0) {
+    return "—";
+  }
+  const pct = (areaKm2 / EARTH_LAND_AREA_KM2) * 100;
+  if (pct < 0.01) return "<0.01%";
+  if (pct < 1) return `${pct.toFixed(2)}%`;
+  return `${pct.toFixed(1)}%`;
 }
 
 export function getCountryCoordinates(iso3: string): [number, number] | null {

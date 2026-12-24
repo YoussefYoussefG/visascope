@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import {
   ComposableMap,
   Geographies,
@@ -10,19 +10,32 @@ import {
   Sphere,
   ZoomableGroup,
 } from "react-simple-maps";
-import { Minus, Plus, RotateCcw } from "lucide-react";
+import {
+  Globe,
+  Map as MapIcon,
+  Maximize2,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import worldAtlas from "world-atlas/countries-110m.json";
+import { Globe3D } from "@/components/Globe3D";
 import { useTheme } from "@/components/ThemeProvider";
 import {
+  formatAreaKm2,
   getCountryCoordinates,
   getCountryMeta,
   iso2ToFlagEmoji,
   numericIdToIso3,
 } from "@/lib/countries";
 import { cn, formatRequirementDetail, VISA_CATEGORIES } from "@/lib/utils";
+import { POLYGON_ISO3_SET } from "@/lib/worldGeo";
 import type { VisaCategory, VisaDestinationItem } from "@/types/database";
 
 type FilterCategory = "all" | Exclude<VisaCategory, "own_country">;
+type MapViewMode = "2d" | "3d";
 
 interface WorldMapProps {
   passportIso3: string;
@@ -42,6 +55,8 @@ interface TooltipState {
   detail: string;
   clickable: boolean;
   grantedVia?: string;
+  areaKm2: number | null;
+  subregion: string | null;
 }
 
 interface GeoFeature {
@@ -54,22 +69,6 @@ const DEFAULT_CENTER: [number, number] = [12, 18];
 const DEFAULT_ZOOM = 1;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 6;
-
-// Precompute ISO3 codes already represented as polygons in countries-110m.json
-// so we can render interactive <Marker> dots for small islands & microstates.
-const POLYGON_ISO3_SET: Set<string> = (() => {
-  const set = new Set<string>();
-  const geometries =
-    (worldAtlas as unknown as {
-      objects?: { countries?: { geometries?: GeoFeature[] } };
-    }).objects?.countries?.geometries ?? [];
-  for (const geo of geometries) {
-    if (String(geo.id ?? "") === "010") continue;
-    const iso3 = numericIdToIso3(geo.id, geo.properties?.name);
-    if (iso3) set.add(iso3);
-  }
-  return set;
-})();
 
 const LEGEND_ITEMS: Array<{ key: VisaCategory; label: string }> = [
   { key: "own_country", label: "Selected Passport" },
@@ -90,10 +89,20 @@ export function WorldMap({
   const isDark = theme === "dark";
   const wrapperRef = useRef<HTMLDivElement>(null);
 
+  const [viewMode, setViewMode] = useState<MapViewMode>("2d");
+  const [autoRotate, setAutoRotate] = useState(true);
+  const [resetSignal, setResetSignal] = useState(0);
+
   const [center, setCenter] = useState<[number, number]>(DEFAULT_CENTER);
   const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
   const [hoveredIso3, setHoveredIso3] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setAutoRotate(false);
+    }
+  }, []);
 
   const destinationMap = useMemo(() => {
     const map = new Map<string, VisaDestinationItem>();
@@ -112,7 +121,7 @@ export function WorldMap({
         items.push({ dest, coords });
       }
     }
-    // Render active-filter matches and own country last so they sit on top in SVG z-order
+    // Render active-filter matches and own country last so they sit on top in z-order
     items.sort((a, b) => {
       const score = (d: VisaDestinationItem) => {
         if (d.destination_iso3 === passportIso3 || d.category === "own_country") {
@@ -151,14 +160,20 @@ export function WorldMap({
   const graticuleStroke = isDark ? "#1e293b" : "#e2e8f0";
   const unmappedFill = isDark ? "#334155" : "#cbd5e1";
 
-  function getFillColor(iso3: string | null, category: VisaCategory | "unknown", isHovered: boolean) {
+  function getFillColor(
+    iso3: string | null,
+    category: VisaCategory | "unknown",
+    isHovered: boolean
+  ) {
     if (!iso3 || category === "unknown") {
       return isHovered ? (isDark ? "#475569" : "#94a3b8") : unmappedFill;
     }
 
     const meta = VISA_CATEGORIES[category];
     if (iso3 === passportIso3 || category === "own_country") {
-      return isHovered ? VISA_CATEGORIES.own_country.hoverHex : VISA_CATEGORIES.own_country.hex;
+      return isHovered
+        ? VISA_CATEGORIES.own_country.hoverHex
+        : VISA_CATEGORIES.own_country.hex;
     }
 
     if (activeCategory !== "all" && category !== activeCategory) {
@@ -168,13 +183,16 @@ export function WorldMap({
     return isHovered ? meta.hoverHex : meta.hex;
   }
 
-  function updateTooltipPosition(event: React.MouseEvent<SVGElement>, base: Omit<TooltipState, "x" | "y">) {
+  function updateTooltipPosition(
+    event: React.MouseEvent<SVGElement>,
+    base: Omit<TooltipState, "x" | "y">
+  ) {
     const rect = wrapperRef.current?.getBoundingClientRect();
     if (!rect) return;
     const rawX = event.clientX - rect.left;
     const rawY = event.clientY - rect.top;
-    const tooltipWidth = 230;
-    const tooltipHeight = 104;
+    const tooltipWidth = 236;
+    const tooltipHeight = 132;
 
     const clampedX = Math.max(
       12,
@@ -192,6 +210,19 @@ export function WorldMap({
     });
   }
 
+  function handleSwitchMode(nextMode: MapViewMode) {
+    if (nextMode === viewMode) return;
+    setTooltip(null);
+    setHoveredIso3(null);
+    setZoom(DEFAULT_ZOOM);
+    if (nextMode === "3d") {
+      setResetSignal((prev) => prev + 1);
+    } else {
+      setCenter(DEFAULT_CENTER);
+    }
+    setViewMode(nextMode);
+  }
+
   function handleZoomIn() {
     setZoom((prev) => Math.min(Number((prev * 1.4).toFixed(2)), MAX_ZOOM));
   }
@@ -203,6 +234,9 @@ export function WorldMap({
   function handleReset() {
     setCenter(DEFAULT_CENTER);
     setZoom(DEFAULT_ZOOM);
+    if (viewMode === "3d") {
+      setResetSignal((prev) => prev + 1);
+    }
   }
 
   return (
@@ -216,210 +250,328 @@ export function WorldMap({
             Global Visa Access Map
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Hover for entry rules &middot; Click any country to switch passport &middot; Scroll or drag to zoom
+            {viewMode === "3d"
+              ? "Drag to spin 3D globe · Scroll to zoom · Hover for visa rules & km² area · Click any country"
+              : "Hover for entry rules & area · Click any country to switch passport · Scroll or drag to zoom"}
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleZoomIn}
-            aria-label="Zoom in"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 2D Map / 3D Globe Switcher */}
+          <div
+            role="group"
+            aria-label="Map view mode"
+            className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800"
           >
-            <Plus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleZoomOut}
-            aria-label="Zoom out"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-          >
-            <Minus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleReset}
-            aria-label="Reset map view"
-            className="flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Reset</span>
-          </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === "2d"}
+              onClick={() => handleSwitchMode("2d")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all",
+                viewMode === "2d"
+                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-950 dark:text-white"
+                  : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              )}
+            >
+              <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>2D Map</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === "3d"}
+              onClick={() => handleSwitchMode("3d")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all",
+                viewMode === "3d"
+                  ? "bg-indigo-600 text-white shadow-xs dark:bg-indigo-500"
+                  : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              )}
+            >
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>3D Globe</span>
+            </button>
+          </div>
+
+          {/* 3D Auto-Spin Toggle */}
+          {viewMode === "3d" && (
+            <button
+              type="button"
+              aria-pressed={autoRotate}
+              aria-label={
+                autoRotate
+                  ? "Pause globe auto-rotation"
+                  : "Resume globe auto-rotation"
+              }
+              onClick={() => setAutoRotate((prev) => !prev)}
+              className={cn(
+                "flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors",
+                autoRotate
+                  ? "border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-300"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              )}
+            >
+              {autoRotate ? (
+                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">Spin</span>
+            </button>
+          )}
+
+          {/* Zoom & Reset Controls */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleZoomIn}
+              aria-label="Zoom in"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={handleZoomOut}
+              aria-label="Zoom out"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            >
+              <Minus className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              aria-label="Reset map view"
+              className="flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Reset</span>
+            </button>
+          </div>
         </div>
       </div>
 
       <div
         ref={wrapperRef}
         className="relative w-full overflow-hidden bg-slate-100 dark:bg-[#0b1220]"
-        style={{ aspectRatio: "16 / 8.5", minHeight: "290px", maxHeight: "560px" }}
+        style={{ aspectRatio: "16 / 8.5", minHeight: "320px", maxHeight: "560px" }}
       >
-        <ComposableMap
-          projection="geoEqualEarth"
-          projectionConfig={{ scale: 162, center: [0, 10] }}
-          width={900}
-          height={470}
-          className="h-full w-full select-none"
-        >
-          <ZoomableGroup
-            center={center}
+        {viewMode === "2d" ? (
+          <ComposableMap
+            projection="geoEqualEarth"
+            projectionConfig={{ scale: 162, center: [0, 10] }}
+            width={900}
+            height={470}
+            className="h-full w-full select-none"
+          >
+            <ZoomableGroup
+              center={center}
+              zoom={zoom}
+              minZoom={MIN_ZOOM}
+              maxZoom={MAX_ZOOM}
+              onMoveEnd={({ coordinates, zoom: nextZoom }) => {
+                if (coordinates) {
+                  setCenter(coordinates);
+                }
+                if (typeof nextZoom === "number") {
+                  setZoom(nextZoom);
+                }
+              }}
+            >
+              <Sphere
+                id="visa-map-sphere"
+                fill={oceanFill}
+                stroke={graticuleStroke}
+                strokeWidth={0.5}
+              />
+              <Graticule stroke={graticuleStroke} strokeWidth={0.35} />
+              <Geographies
+                geography={
+                  worldAtlas as unknown as ComponentProps<typeof Geographies>["geography"]
+                }
+              >
+                {({ geographies }) =>
+                  (geographies as GeoFeature[])
+                    .filter((geo) => String(geo.id ?? "") !== "010") // Exclude Antarctica
+                    .map((geo) => {
+                      const geoName = geo.properties?.name ?? "Unknown territory";
+                      const iso3 = numericIdToIso3(geo.id, geoName);
+                      const dest = iso3 ? destinationMap.get(iso3) : undefined;
+                      const meta = iso3 ? getCountryMeta(iso3) : null;
+
+                      const category: VisaCategory | "unknown" =
+                        iso3 === passportIso3
+                          ? "own_country"
+                          : (dest?.category ?? "unknown");
+
+                      const isHovered = Boolean(iso3 && hoveredIso3 === iso3);
+                      const fill = getFillColor(iso3, category, isHovered);
+
+                      const displayName =
+                        dest?.destination_name ?? meta?.name ?? geoName;
+                      const displayIso2 =
+                        dest?.destination_iso2 ?? meta?.iso2 ?? null;
+                      const detail = dest
+                        ? formatRequirementDetail(
+                            dest.category,
+                            dest.requirement,
+                            dest.days
+                          )
+                        : category === "own_country"
+                          ? "Home passport country"
+                          : "Data unavailable";
+
+                      const clickable = Boolean(
+                        iso3 && (dest || iso3 === passportIso3)
+                      );
+
+                      const tooltipPayload = {
+                        iso3: iso3 ?? "—",
+                        iso2: displayIso2,
+                        name: displayName,
+                        category,
+                        detail,
+                        clickable,
+                        grantedVia: iso3 && grantedBy ? grantedBy[iso3] : undefined,
+                        areaKm2: meta?.areaKm2 ?? null,
+                        subregion: meta?.subregion ?? meta?.region ?? null,
+                      };
+
+                      return (
+                        <Geography
+                          key={geo.rsmKey}
+                          geography={geo as never}
+                          fill={fill}
+                          stroke={
+                            isHovered
+                              ? isDark
+                                ? "#f8fafc"
+                                : "#0f172a"
+                              : strokeColor
+                          }
+                          strokeWidth={isHovered ? 0.9 : 0.45}
+                          tabIndex={clickable ? 0 : -1}
+                          className={cn(
+                            "outline-none transition-[fill,stroke] duration-150",
+                            clickable ? "cursor-pointer" : "cursor-default"
+                          )}
+                          onMouseEnter={(e) => {
+                            setHoveredIso3(iso3);
+                            updateTooltipPosition(e, tooltipPayload);
+                          }}
+                          onMouseMove={(e) => {
+                            updateTooltipPosition(e, tooltipPayload);
+                          }}
+                          onMouseLeave={() => {
+                            setHoveredIso3(null);
+                            setTooltip(null);
+                          }}
+                          onClick={() => {
+                            if (iso3 && dest && iso3 !== passportIso3) {
+                              setTooltip(null);
+                              onSelectCountry(iso3);
+                            }
+                          }}
+                        />
+                      );
+                    })
+                }
+              </Geographies>
+
+              {/* Interactive dots for islands & microstates omitted from 110m polygons */}
+              {smallCountryMarkers.map(({ dest, coords }) => {
+                const iso3 = dest.destination_iso3;
+                const meta = getCountryMeta(iso3);
+                const isOwn =
+                  iso3 === passportIso3 || dest.category === "own_country";
+                const category: VisaCategory = isOwn
+                  ? "own_country"
+                  : dest.category;
+                const isHovered = hoveredIso3 === iso3;
+                const isHighlightedFilter =
+                  activeCategory !== "all" && category === activeCategory;
+                const isDimmed =
+                  activeCategory !== "all" &&
+                  !isOwn &&
+                  category !== activeCategory;
+                const fill = getFillColor(iso3, category, isHovered);
+                const baseR = isHighlightedFilter ? 4.4 : isOwn ? 4.8 : 3.1;
+                const radius = (isHovered ? baseR + 1.5 : baseR) / Math.sqrt(zoom);
+                const detail = formatRequirementDetail(
+                  dest.category,
+                  dest.requirement,
+                  dest.days
+                );
+                const tooltipPayload = {
+                  iso3,
+                  iso2: dest.destination_iso2,
+                  name: dest.destination_name,
+                  category,
+                  detail,
+                  clickable: true,
+                  grantedVia: grantedBy ? grantedBy[iso3] : undefined,
+                  areaKm2: meta.areaKm2,
+                  subregion: meta.subregion ?? meta.region,
+                };
+
+                return (
+                  <Marker key={`marker-${iso3}`} coordinates={coords}>
+                    <circle
+                      r={radius}
+                      fill={fill}
+                      stroke={
+                        isHovered ? (isDark ? "#f8fafc" : "#0f172a") : strokeColor
+                      }
+                      strokeWidth={(isHovered ? 1.4 : 0.9) / Math.sqrt(zoom)}
+                      opacity={isDimmed ? 0.35 : 0.95}
+                      tabIndex={0}
+                      className="cursor-pointer outline-none transition-[fill,stroke,opacity] duration-150"
+                      onMouseEnter={(e) => {
+                        setHoveredIso3(iso3);
+                        updateTooltipPosition(e, tooltipPayload);
+                      }}
+                      onMouseMove={(e) => {
+                        updateTooltipPosition(e, tooltipPayload);
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredIso3(null);
+                        setTooltip(null);
+                      }}
+                      onClick={() => {
+                        if (iso3 !== passportIso3) {
+                          setTooltip(null);
+                          onSelectCountry(iso3);
+                        }
+                      }}
+                    />
+                  </Marker>
+                );
+              })}
+            </ZoomableGroup>
+          </ComposableMap>
+        ) : (
+          <Globe3D
+            passportIso3={passportIso3}
+            destinations={destinations}
+            destinationMap={destinationMap}
+            smallCountryMarkers={smallCountryMarkers}
+            activeCategory={activeCategory}
+            isDark={isDark}
             zoom={zoom}
+            onZoomChange={setZoom}
+            resetSignal={resetSignal}
+            autoRotate={autoRotate}
+            onAutoRotatePause={() => setAutoRotate(false)}
+            onSelectCountry={(iso3) => {
+              setTooltip(null);
+              onSelectCountry(iso3);
+            }}
+            onTooltipChange={setTooltip}
+            grantedBy={grantedBy}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
-            onMoveEnd={({ coordinates, zoom: nextZoom }) => {
-              if (coordinates) {
-                setCenter(coordinates);
-              }
-              if (typeof nextZoom === "number") {
-                setZoom(nextZoom);
-              }
-            }}
-          >
-            <Sphere
-              id="visa-map-sphere"
-              fill={oceanFill}
-              stroke={graticuleStroke}
-              strokeWidth={0.5}
-            />
-            <Graticule stroke={graticuleStroke} strokeWidth={0.35} />
-            <Geographies
-              geography={
-                worldAtlas as unknown as ComponentProps<typeof Geographies>["geography"]
-              }
-            >
-              {({ geographies }) =>
-                (geographies as GeoFeature[])
-                  .filter((geo) => String(geo.id ?? "") !== "010") // Exclude Antarctica
-                  .map((geo) => {
-                    const geoName = geo.properties?.name ?? "Unknown territory";
-                    const iso3 = numericIdToIso3(geo.id, geoName);
-                    const dest = iso3 ? destinationMap.get(iso3) : undefined;
-                    const meta = iso3 ? getCountryMeta(iso3) : null;
-
-                    const category: VisaCategory | "unknown" =
-                      iso3 === passportIso3
-                        ? "own_country"
-                        : dest?.category ?? "unknown";
-
-                    const isHovered = Boolean(iso3 && hoveredIso3 === iso3);
-                    const fill = getFillColor(iso3, category, isHovered);
-
-                    const displayName = dest?.destination_name ?? meta?.name ?? geoName;
-                    const displayIso2 = dest?.destination_iso2 ?? meta?.iso2 ?? null;
-                    const detail = dest
-                      ? formatRequirementDetail(dest.category, dest.requirement, dest.days)
-                      : category === "own_country"
-                        ? "Home passport country"
-                        : "Data unavailable";
-
-                    const clickable = Boolean(iso3 && (dest || iso3 === passportIso3));
-
-                    const tooltipPayload = {
-                      iso3: iso3 ?? "—",
-                      iso2: displayIso2,
-                      name: displayName,
-                      category,
-                      detail,
-                      clickable,
-                      grantedVia: iso3 && grantedBy ? grantedBy[iso3] : undefined,
-                    };
-
-                    return (
-                      <Geography
-                        key={geo.rsmKey}
-                        geography={geo as never}
-                        fill={fill}
-                        stroke={isHovered ? (isDark ? "#f8fafc" : "#0f172a") : strokeColor}
-                        strokeWidth={isHovered ? 0.9 : 0.45}
-                        tabIndex={clickable ? 0 : -1}
-                        className={cn(
-                          "outline-none transition-[fill,stroke] duration-150",
-                          clickable ? "cursor-pointer" : "cursor-default"
-                        )}
-                        onMouseEnter={(e) => {
-                          setHoveredIso3(iso3);
-                          updateTooltipPosition(e, tooltipPayload);
-                        }}
-                        onMouseMove={(e) => {
-                          updateTooltipPosition(e, tooltipPayload);
-                        }}
-                        onMouseLeave={() => {
-                          setHoveredIso3(null);
-                          setTooltip(null);
-                        }}
-                        onClick={() => {
-                          if (iso3 && dest && iso3 !== passportIso3) {
-                            setTooltip(null);
-                            onSelectCountry(iso3);
-                          }
-                        }}
-                      />
-                    );
-                  })
-              }
-            </Geographies>
-
-            {/* Interactive dots for islands & microstates omitted from 110m polygons */}
-            {smallCountryMarkers.map(({ dest, coords }) => {
-              const iso3 = dest.destination_iso3;
-              const isOwn = iso3 === passportIso3 || dest.category === "own_country";
-              const category: VisaCategory = isOwn ? "own_country" : dest.category;
-              const isHovered = hoveredIso3 === iso3;
-              const isHighlightedFilter =
-                activeCategory !== "all" && category === activeCategory;
-              const isDimmed =
-                activeCategory !== "all" && !isOwn && category !== activeCategory;
-              const fill = getFillColor(iso3, category, isHovered);
-              const baseR = isHighlightedFilter ? 4.4 : isOwn ? 4.8 : 3.1;
-              const radius = (isHovered ? baseR + 1.5 : baseR) / Math.sqrt(zoom);
-              const detail = formatRequirementDetail(
-                dest.category,
-                dest.requirement,
-                dest.days
-              );
-              const tooltipPayload = {
-                iso3,
-                iso2: dest.destination_iso2,
-                name: dest.destination_name,
-                category,
-                detail,
-                clickable: true,
-                grantedVia: grantedBy ? grantedBy[iso3] : undefined,
-              };
-
-              return (
-                <Marker key={`marker-${iso3}`} coordinates={coords}>
-                  <circle
-                    r={radius}
-                    fill={fill}
-                    stroke={isHovered ? (isDark ? "#f8fafc" : "#0f172a") : strokeColor}
-                    strokeWidth={(isHovered ? 1.4 : 0.9) / Math.sqrt(zoom)}
-                    opacity={isDimmed ? 0.35 : 0.95}
-                    tabIndex={0}
-                    className="cursor-pointer outline-none transition-[fill,stroke,opacity] duration-150"
-                    onMouseEnter={(e) => {
-                      setHoveredIso3(iso3);
-                      updateTooltipPosition(e, tooltipPayload);
-                    }}
-                    onMouseMove={(e) => {
-                      updateTooltipPosition(e, tooltipPayload);
-                    }}
-                    onMouseLeave={() => {
-                      setHoveredIso3(null);
-                      setTooltip(null);
-                    }}
-                    onClick={() => {
-                      if (iso3 !== passportIso3) {
-                        setTooltip(null);
-                        onSelectCountry(iso3);
-                      }
-                    }}
-                  />
-                </Marker>
-              );
-            })}
-          </ZoomableGroup>
-        </ComposableMap>
+          />
+        )}
 
         {tooltip && (
           <div
@@ -428,7 +580,7 @@ export function WorldMap({
               left: `${tooltip.x}px`,
               top: `${tooltip.y}px`,
             }}
-            className="pointer-events-none absolute z-30 w-56 rounded-xl border border-slate-200/90 bg-white/95 p-3 shadow-lg backdrop-blur-sm dark:border-slate-700/90 dark:bg-slate-900/95"
+            className="pointer-events-none absolute z-30 w-58 rounded-xl border border-slate-200/90 bg-white/95 p-3 shadow-lg backdrop-blur-sm dark:border-slate-700/90 dark:bg-slate-900/95"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
@@ -470,6 +622,24 @@ export function WorldMap({
             <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
               {tooltip.detail}
             </p>
+
+            {tooltip.areaKm2 !== null && (
+              <p className="mt-1.5 flex items-center gap-1.5 border-t border-slate-100 pt-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-300">
+                <Maximize2
+                  className="h-3 w-3 shrink-0 text-indigo-500"
+                  aria-hidden="true"
+                />
+                <span className="font-mono-tabular font-semibold text-slate-900 dark:text-white">
+                  {formatAreaKm2(tooltip.areaKm2)}
+                </span>
+                {tooltip.subregion && (
+                  <span className="truncate text-slate-400">
+                    &middot; {tooltip.subregion}
+                  </span>
+                )}
+              </p>
+            )}
+
             {tooltip.grantedVia && (
               <p className="mt-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
                 Best access via {tooltip.grantedVia} passport

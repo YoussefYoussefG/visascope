@@ -5,9 +5,13 @@ import {
   AlertCircle,
   Bookmark,
   Clock,
+  Compass,
   Database,
+  Globe2,
+  Landmark,
   Layers,
   Loader2,
+  Maximize2,
   Plus,
   X,
 } from "lucide-react";
@@ -17,7 +21,13 @@ import { DestinationDirectory } from "@/components/DestinationDirectory";
 import { KpiSummaryBar } from "@/components/KpiSummaryBar";
 import { PassportCombobox } from "@/components/PassportCombobox";
 import { WorldMap } from "@/components/WorldMap";
-import { iso2ToFlagEmoji } from "@/lib/countries";
+import {
+  formatAreaKm2,
+  formatAreaSqMi,
+  formatLandSharePct,
+  getCountryMeta,
+  iso2ToFlagEmoji,
+} from "@/lib/countries";
 import { combineExplorerDatasets } from "@/lib/passportCombiner";
 import { formatTimestamp } from "@/lib/utils";
 import type { CountryRow, ExplorerData, VisaCategory } from "@/types/database";
@@ -128,6 +138,10 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
   }, [isCombined, data, secondaryDatasets]);
 
   const activeData = combinedView ?? data;
+  const selectedMeta = useMemo(
+    () => getCountryMeta(data.passport.iso3),
+    [data.passport.iso3]
+  );
   const isPrimarySaved = savedPassports.includes(data.passport.iso3);
   const combinedLabels = isCombined
     ? [data.passport.iso3, ...secondaryDatasets.map((d) => d.passport.iso3)]
@@ -201,6 +215,66 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
               onSelect={handleSelectPassport}
               disabled={loading}
             />
+          </div>
+        </div>
+
+        {/* Selected Country Area & Geography Profile */}
+        <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3.5 sm:grid-cols-4 dark:border-slate-800">
+          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <Maximize2 className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
+              <span>Total Area</span>
+            </div>
+            <div className="font-mono-tabular mt-0.5 text-sm font-bold text-slate-900 sm:text-base dark:text-white">
+              {formatAreaKm2(selectedMeta.areaKm2)}
+            </div>
+            <div className="font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+              {formatAreaSqMi(selectedMeta.areaKm2)}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <Globe2 className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+              <span>Global Size Rank</span>
+            </div>
+            <div className="font-mono-tabular mt-0.5 text-sm font-bold text-slate-900 sm:text-base dark:text-white">
+              {selectedMeta.areaRank ? `#${selectedMeta.areaRank} largest` : "N/A"}
+            </div>
+            <div className="font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+              {formatLandSharePct(selectedMeta.areaKm2)} of world land
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <Compass className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
+              <span>Geographic Area</span>
+            </div>
+            <div className="mt-0.5 truncate text-sm font-bold text-slate-900 sm:text-base dark:text-white">
+              {selectedMeta.subregion ?? selectedMeta.region ?? "Other"}
+            </div>
+            <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+              {selectedMeta.subregion &&
+              selectedMeta.region &&
+              selectedMeta.subregion !== selectedMeta.region
+                ? selectedMeta.region
+                : "World Region"}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <Landmark className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+              <span>Capital</span>
+            </div>
+            <div className="mt-0.5 truncate text-sm font-bold text-slate-900 sm:text-base dark:text-white">
+              {selectedMeta.capital ?? "N/A"}
+            </div>
+            <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              ISO: {selectedMeta.iso3}
+              {selectedMeta.iso2 ? ` · ${selectedMeta.iso2}` : ""}
+            </div>
           </div>
         </div>
 
