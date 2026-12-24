@@ -68,7 +68,7 @@ export function SponsorPopup() {
       <aside
       role="dialog"
       aria-label={dict.sponsorCta}
-      className="fixed bottom-5 start-5 z-50 w-[calc(100vw-2.5rem)] max-w-sm rounded-2xl border-2 border-amber-400/90 bg-white/95 p-4 shadow-2xl shadow-amber-500/15 backdrop-blur-md transition-all dark:border-amber-400/60 dark:bg-slate-900/95 dark:shadow-black/50"
+      className="fixed bottom-5 left-5 z-50 w-[calc(100vw-2.5rem)] max-w-sm rounded-2xl border-2 border-amber-400/90 bg-white/95 p-4 shadow-2xl shadow-amber-500/15 backdrop-blur-md transition-all dark:border-amber-400/60 dark:bg-slate-900/95 dark:shadow-black/50"
     >
       <button
         type="button"

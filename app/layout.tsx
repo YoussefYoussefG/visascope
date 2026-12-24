@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { AuthProvider } from "@/components/AuthProvider";
+import { BuyMeACoffeeWidget } from "@/components/BuyMeACoffeeWidget";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import { Navbar } from "@/components/Navbar";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -84,6 +85,7 @@ export default function RootLayout({
               <SiteFooter />
               <TravelHubDrawer />
               <SponsorPopup />
+              <BuyMeACoffeeWidget />
             </AuthProvider>
           </LocaleProvider>
         </ThemeProvider>

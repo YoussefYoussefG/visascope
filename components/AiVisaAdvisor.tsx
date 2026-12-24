@@ -193,7 +193,7 @@ export function AiVisaAdvisor({
           ref={triggerRef}
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-sky-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:scale-105 hover:shadow-xl"
+          className="fixed bottom-24 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-sky-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:scale-105 hover:shadow-xl"
         >
           <Sparkles className="h-4 w-4" aria-hidden="true" />
           <span>{dict.askAi}</span>
@@ -205,7 +205,7 @@ export function AiVisaAdvisor({
         <div
           role="dialog"
           aria-label={dict.aiTitle}
-          className="fixed bottom-5 end-5 z-50 flex h-[540px] max-h-[82vh] w-[calc(100vw-2.5rem)] max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+          className="fixed bottom-24 right-5 z-50 flex h-[540px] max-h-[calc(100vh-7.5rem)] w-[calc(100vw-2.5rem)] max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
         >
           <div className="flex items-start justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-indigo-600 to-sky-600 px-4 py-3 text-white dark:border-slate-800">
             <div className="space-y-0.5">
