@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   Bookmark,
@@ -30,34 +31,96 @@ export function TravelHubDrawer() {
     signOutUser,
   } = useAuth();
 
-  if (!hubOpen) return null;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  // Sync React open state with native top-layer <dialog>
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (hubOpen) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [hubOpen]);
+
+  // Safari fallback for closedby="any" light-dismiss
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (
+      typeof HTMLDialogElement === "undefined" ||
+      "closedBy" in HTMLDialogElement.prototype
+    ) {
+      return;
+    }
+
+    const isOutside = (event: PointerEvent) => {
+      const rect = dialog.getBoundingClientRect();
+      return (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      );
+    };
+
+    let pressedOutside = false;
+    const handlePointerDown = (event: PointerEvent) => {
+      pressedOutside = isOutside(event);
+    };
+    const handlePointerUp = (event: PointerEvent) => {
+      if (pressedOutside && isOutside(event)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
+
+    dialog.addEventListener("pointerdown", handlePointerDown);
+    dialog.addEventListener("pointerup", handlePointerUp);
+    return () => {
+      dialog.removeEventListener("pointerdown", handlePointerDown);
+      dialog.removeEventListener("pointerup", handlePointerUp);
+    };
+  }, []);
+
+  function handleDialogClose() {
+    if (dialogRef.current) {
+      dialogRef.current.returnValue = "";
+    }
+    closeHub();
+  }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Travel Hub"
-      onClick={closeHub}
+    <dialog
+      ref={dialogRef}
+      id="travel-hub-dialog"
+      {...({ closedby: "any" } as Record<string, unknown>)}
+      aria-labelledby="travel-hub-title"
+      onClose={handleDialogClose}
+      className="mwg-drawer"
     >
-      <aside
-        className="flex h-full w-full max-w-sm flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-950"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="flex h-full w-full flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-950">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
           <div className="flex items-center gap-2">
-            <Bookmark className="h-4 w-4 text-indigo-500" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <Bookmark className="h-4 w-4 text-indigo-500" aria-hidden="true" />
+            <h1
+              id="travel-hub-title"
+              className="text-base font-bold text-slate-900 dark:text-white"
+            >
               Travel Hub
-            </h2>
+            </h1>
           </div>
           <button
             type="button"
+            autoFocus
             onClick={closeHub}
             aria-label="Close Travel Hub"
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -73,9 +136,9 @@ export function TravelHubDrawer() {
               )}
             >
               {storageMode !== "local" ? (
-                <Cloud className="h-3 w-3" />
+                <Cloud className="h-3 w-3" aria-hidden="true" />
               ) : (
-                <HardDrive className="h-3 w-3" />
+                <HardDrive className="h-3 w-3" aria-hidden="true" />
               )}
               {storageMode === "firestore"
                 ? "Cloud Synced · Firestore"
@@ -90,7 +153,7 @@ export function TravelHubDrawer() {
                 onClick={() => void signOutUser()}
                 className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Sign out</span>
               </button>
             ) : authProvider !== "none" ? (
@@ -102,7 +165,7 @@ export function TravelHubDrawer() {
                 }}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
               >
-                <LogIn className="h-3.5 w-3.5" />
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Sign In to Sync</span>
               </button>
             ) : null}
@@ -114,13 +177,13 @@ export function TravelHubDrawer() {
           )}
         </div>
 
-        <div className="flex-1 space-y-6 overflow-y-auto p-5">
+        <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain p-5">
           {/* Saved Passports */}
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Saved Passports ({savedPassports.length})
-              </h3>
+              </h2>
             </div>
             {savedPassports.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
@@ -141,7 +204,7 @@ export function TravelHubDrawer() {
                         onClick={closeHub}
                         className="flex min-w-0 items-center gap-2 text-sm font-medium text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400"
                       >
-                        <span className="text-lg leading-none">
+                        <span className="text-lg leading-none" aria-hidden="true">
                           {iso2ToFlagEmoji(meta.iso2)}
                         </span>
                         <span className="truncate">{meta.name}</span>
@@ -155,7 +218,7 @@ export function TravelHubDrawer() {
                         aria-label={`Remove ${meta.name}`}
                         className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </li>
                   );
@@ -166,12 +229,16 @@ export function TravelHubDrawer() {
 
           {/* Trip Watchlist */}
           <section className="space-y-2.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Trip Watchlist ({watchlist.length})
-            </h3>
+            </h2>
             {watchlist.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                Click the <Star className="inline h-3 w-3 text-amber-500" />{" "}
+                Click the{" "}
+                <Star
+                  className="inline h-3 w-3 text-amber-500"
+                  aria-hidden="true"
+                />{" "}
                 star icon next to any destination to bookmark it here.
               </p>
             ) : (
@@ -188,7 +255,7 @@ export function TravelHubDrawer() {
                         onClick={closeHub}
                         className="flex min-w-0 items-center gap-2 text-sm font-medium text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400"
                       >
-                        <span className="text-lg leading-none">
+                        <span className="text-lg leading-none" aria-hidden="true">
                           {iso2ToFlagEmoji(meta.iso2)}
                         </span>
                         <span className="truncate">{meta.name}</span>
@@ -202,7 +269,10 @@ export function TravelHubDrawer() {
                         aria-label={`Remove ${meta.name} from watchlist`}
                         className="rounded p-1 text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-500/10"
                       >
-                        <Star className="h-3.5 w-3.5 fill-amber-400" />
+                        <Star
+                          className="h-3.5 w-3.5 fill-amber-400"
+                          aria-hidden="true"
+                        />
                       </button>
                     </li>
                   );
@@ -211,7 +281,7 @@ export function TravelHubDrawer() {
             )}
           </section>
         </div>
-      </aside>
-    </div>
+      </div>
+    </dialog>
   );
 }

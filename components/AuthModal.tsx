@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 
 export function AuthModal() {
@@ -15,14 +15,69 @@ export function AuthModal() {
     signUpWithEmail,
   } = useAuth();
 
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  if (!authModalOpen || authProvider === "none") return null;
+  // Sync React open state with native top-layer <dialog>
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (authModalOpen) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [authModalOpen, authProvider]);
+
+  // Safari fallback for closedby="any" light-dismiss
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (
+      typeof HTMLDialogElement === "undefined" ||
+      "closedBy" in HTMLDialogElement.prototype
+    ) {
+      return;
+    }
+
+    const isOutside = (event: PointerEvent) => {
+      const rect = dialog.getBoundingClientRect();
+      return (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      );
+    };
+
+    let pressedOutside = false;
+    const handlePointerDown = (event: PointerEvent) => {
+      pressedOutside = isOutside(event);
+    };
+    const handlePointerUp = (event: PointerEvent) => {
+      if (pressedOutside && isOutside(event)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
+
+    dialog.addEventListener("pointerdown", handlePointerDown);
+    dialog.addEventListener("pointerup", handlePointerUp);
+    return () => {
+      dialog.removeEventListener("pointerdown", handlePointerDown);
+      dialog.removeEventListener("pointerup", handlePointerUp);
+    };
+  }, [authProvider]);
+
+  if (authProvider === "none") return null;
 
   async function handleGoogle() {
     setError(null);
@@ -68,26 +123,32 @@ export function AuthModal() {
     }
   }
 
+  function handleDialogClose() {
+    if (dialogRef.current) {
+      dialogRef.current.returnValue = "";
+    }
+    setShowPassword(false);
+    closeAuthModal();
+  }
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
+      id="auth-modal-dialog"
+      {...({ closedby: "any" } as Record<string, unknown>)}
       aria-labelledby="auth-modal-title"
-      onClick={closeAuthModal}
+      onClose={handleDialogClose}
+      className="mwg-modal w-[calc(100vw-2rem)] max-w-md overflow-visible"
     >
-      <div
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5 dark:border-slate-800">
           <div>
-            <h2
+            <h1
               id="auth-modal-title"
               className="text-lg font-bold text-slate-900 dark:text-white"
             >
               {mode === "signin" ? "Sign In to VisaScope" : "Create Your Account"}
-            </h2>
+            </h1>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {authProvider === "firebase"
                 ? "Cloud Sync via Firebase Auth & Firestore"
@@ -100,7 +161,7 @@ export function AuthModal() {
             aria-label="Close sign in dialog"
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -114,7 +175,7 @@ export function AuthModal() {
                 className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
               >
                 {submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
                   <svg
                     className="h-4 w-4 shrink-0"
@@ -166,7 +227,12 @@ export function AuthModal() {
               </label>
               <input
                 id="auth-email"
+                name="email"
                 type="email"
+                autoComplete="username"
+                spellCheck={false}
+                enterKeyHint="next"
+                autoFocus
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -181,28 +247,60 @@ export function AuthModal() {
               >
                 Password
               </label>
-              <input
-                id="auth-password"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              />
+              <div className="relative">
+                <input
+                  id="auth-password"
+                  name={mode === "signin" ? "current-password" : "new-password"}
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={
+                    mode === "signin" ? "current-password" : "new-password"
+                  }
+                  enterKeyHint="done"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-3 pr-10 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
 
             {notice && (
-              <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
+              >
+                <CheckCircle2
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
                 <span>{notice}</span>
               </div>
             )}
 
             {error && (
-              <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+              >
+                <AlertCircle
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
                 <span>{error}</span>
               </div>
             )}
@@ -212,7 +310,9 @@ export function AuthModal() {
               disabled={submitting}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60"
             >
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {submitting && (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              )}
               <span>{mode === "signin" ? "Sign In" : "Create Account"}</span>
             </button>
           </form>
@@ -235,6 +335,6 @@ export function AuthModal() {
           </p>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

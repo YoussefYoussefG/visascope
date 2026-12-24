@@ -66,7 +66,7 @@ export function RankingTable({
       ]);
     });
 
-    return [...filtered].sort((a, b) => {
+    return filtered.toSorted((a, b) => {
       let cmp = 0;
       if (sortKey === "country_name") {
         cmp = a.country_name.localeCompare(b.country_name);
@@ -225,7 +225,8 @@ export function RankingTable({
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
-                type="text"
+                type="search"
+                enterKeyHint="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search country (any language)..."
@@ -265,9 +266,22 @@ export function RankingTable({
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
+            <caption className="sr-only">
+              Global passport ranking by mobility score
+            </caption>
             <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
               <tr>
-                <th className="px-4 py-3 sm:px-5">
+                <th
+                  scope="col"
+                  aria-sort={
+                    sortKey === "rank"
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 sm:px-5"
+                >
                   <button
                     type="button"
                     onClick={() => handleSort("rank")}
@@ -277,7 +291,17 @@ export function RankingTable({
                     {renderSortIcon("rank")}
                   </button>
                 </th>
-                <th className="px-4 py-3 sm:px-5">
+                <th
+                  scope="col"
+                  aria-sort={
+                    sortKey === "country_name"
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 sm:px-5"
+                >
                   <button
                     type="button"
                     onClick={() => handleSort("country_name")}
@@ -287,7 +311,17 @@ export function RankingTable({
                     {renderSortIcon("country_name")}
                   </button>
                 </th>
-                <th className="px-4 py-3 sm:px-5">
+                <th
+                  scope="col"
+                  aria-sort={
+                    sortKey === "mobility_score"
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 sm:px-5"
+                >
                   <button
                     type="button"
                     onClick={() => handleSort("mobility_score")}
@@ -297,7 +331,17 @@ export function RankingTable({
                     {renderSortIcon("mobility_score")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-right sm:px-5">
+                <th
+                  scope="col"
+                  aria-sort={
+                    sortKey === "visa_free_count"
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 text-right sm:px-5"
+                >
                   <button
                     type="button"
                     onClick={() => handleSort("visa_free_count")}
@@ -307,7 +351,17 @@ export function RankingTable({
                     {renderSortIcon("visa_free_count")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-right sm:px-5">
+                <th
+                  scope="col"
+                  aria-sort={
+                    sortKey === "visa_on_arrival_count"
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 text-right sm:px-5"
+                >
                   <button
                     type="button"
                     onClick={() => handleSort("visa_on_arrival_count")}
@@ -317,7 +371,17 @@ export function RankingTable({
                     {renderSortIcon("visa_on_arrival_count")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-right sm:px-5">
+                <th
+                  scope="col"
+                  aria-sort={
+                    sortKey === "e_visa_count"
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 text-right sm:px-5"
+                >
                   <button
                     type="button"
                     onClick={() => handleSort("e_visa_count")}
@@ -327,7 +391,17 @@ export function RankingTable({
                     {renderSortIcon("e_visa_count")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-right sm:px-5">
+                <th
+                  scope="col"
+                  aria-sort={
+                    sortKey === "visa_required_count"
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
+                  }
+                  className="px-4 py-3 text-right sm:px-5"
+                >
                   <button
                     type="button"
                     onClick={() => handleSort("visa_required_count")}
@@ -376,7 +450,7 @@ export function RankingTable({
                           router.push(`/?passport=${row.passport_iso3}`);
                         }
                       }}
-                      className="group cursor-pointer transition-colors hover:bg-indigo-50/50 focus:bg-indigo-50/60 focus:outline-none dark:hover:bg-slate-800/60 dark:focus:bg-slate-800/80"
+                      className="group cursor-pointer transition-colors hover:bg-indigo-50/50 focus:bg-indigo-50/60 focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:-outline-offset-2 dark:hover:bg-slate-800/60 dark:focus:bg-slate-800/80"
                     >
                       <td className="px-4 py-3 sm:px-5">
                         <span

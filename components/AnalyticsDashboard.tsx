@@ -228,6 +228,7 @@ export function AnalyticsDashboard({
           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs dark:border-slate-700 dark:bg-slate-800">
             <button
               type="button"
+              aria-pressed={regionMetric === "breakdown"}
               onClick={() => setRegionMetric("breakdown")}
               className={cn(
                 "rounded-lg px-3 py-1 font-semibold transition-all",
@@ -240,6 +241,7 @@ export function AnalyticsDashboard({
             </button>
             <button
               type="button"
+              aria-pressed={regionMetric === "mobility"}
               onClick={() => setRegionMetric("mobility")}
               className={cn(
                 "rounded-lg px-3 py-1 font-semibold transition-all",
@@ -607,7 +609,7 @@ export function AnalyticsDashboard({
       </section>
 
       {/* Destination Openness Index Table */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section className="deferred-section overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 p-4 sm:flex-row sm:items-center sm:p-5 dark:border-slate-800">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -621,7 +623,9 @@ export function AnalyticsDashboard({
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
-                type="text"
+                type="search"
+                enterKeyHint="search"
+                aria-label="Search destination openness"
                 value={opennessSearch}
                 onChange={(e) => setOpennessSearch(e.target.value)}
                 placeholder="Search destination..."
@@ -659,15 +663,18 @@ export function AnalyticsDashboard({
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-sm">
+            <caption className="sr-only">
+              Destination openness index ranked by welcoming score
+            </caption>
             <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
               <tr>
-                <th className="px-5 py-3">Rank</th>
-                <th className="px-5 py-3">Destination</th>
-                <th className="px-5 py-3">Welcoming Score</th>
-                <th className="px-5 py-3 text-right">Visa-Free In</th>
-                <th className="px-5 py-3 text-right">VoA In</th>
-                <th className="px-5 py-3 text-right">e-Visa In</th>
-                <th className="px-5 py-3 text-right">Required In</th>
+                <th scope="col" className="px-5 py-3">Rank</th>
+                <th scope="col" className="px-5 py-3">Destination</th>
+                <th scope="col" className="px-5 py-3">Welcoming Score</th>
+                <th scope="col" className="px-5 py-3 text-right">Visa-Free In</th>
+                <th scope="col" className="px-5 py-3 text-right">VoA In</th>
+                <th scope="col" className="px-5 py-3 text-right">e-Visa In</th>
+                <th scope="col" className="px-5 py-3 text-right">Required In</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">

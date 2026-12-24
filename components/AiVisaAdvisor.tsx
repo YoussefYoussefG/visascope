@@ -84,17 +84,33 @@ export function AiVisaAdvisor({
   const [aiLive, setAiLive] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setAiLive(isFirebaseAiAvailable());
   }, []);
 
   useEffect(() => {
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
-      behavior: "smooth",
+      behavior: reduceMotion ? "auto" : "smooth",
     });
   }, [messages, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        requestAnimationFrame(() => triggerRef.current?.focus());
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [open]);
 
   async function handleAsk(promptText: string) {
     const cleaned = promptText.trim();
@@ -179,11 +195,12 @@ export function AiVisaAdvisor({
       {/* Floating Trigger */}
       {!open && (
         <button
+          ref={triggerRef}
           type="button"
           onClick={() => setOpen(true)}
           className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-sky-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:scale-105 hover:shadow-xl"
         >
-          <Sparkles className="h-4 w-4" />
+          <Sparkles className="h-4 w-4" aria-hidden="true" />
           <span>Ask AI</span>
         </button>
       )}
@@ -222,7 +239,11 @@ export function AiVisaAdvisor({
             </button>
           </div>
 
-          <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4">
+          <div
+            ref={scrollRef}
+            aria-live="polite"
+            className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4"
+          >
             {messages.length === 0 ? (
               <div className="space-y-3">
                 <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -278,6 +299,8 @@ export function AiVisaAdvisor({
           >
             <input
               type="text"
+              enterKeyHint="send"
+              aria-label="Ask VisaScope AI Advisor"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               disabled={sending}

@@ -82,7 +82,7 @@ export function DestinationDirectory({
   return (
     <section
       aria-label="Destination directory"
-      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
+      className="deferred-section overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
     >
       {/* Header & Tabs */}
       <div className="space-y-4 border-b border-slate-200/80 p-4 sm:p-5 dark:border-slate-800">
@@ -105,7 +105,8 @@ export function DestinationDirectory({
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
-                type="text"
+                type="search"
+                enterKeyHint="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search destination (any language)..."
@@ -195,6 +196,7 @@ export function DestinationDirectory({
 
           <button
             type="button"
+            aria-pressed={watchlistOnly}
             onClick={() => setWatchlistOnly((prev) => !prev)}
             className={cn(
               "ml-auto inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all",
@@ -243,14 +245,17 @@ export function DestinationDirectory({
           {/* Desktop Table */}
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
+              <caption className="sr-only">
+                Visa requirements by destination country
+              </caption>
               <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
                 <tr>
-                  <th className="px-5 py-3">Destination</th>
-                  <th className="px-5 py-3">Region</th>
-                  <th className="px-5 py-3">Visa Status</th>
-                  <th className="px-5 py-3">Stay / Details</th>
-                  {isCombined && <th className="px-5 py-3">Best Via</th>}
-                  <th className="px-5 py-3 text-right">Action</th>
+                  <th scope="col" className="px-5 py-3">Destination</th>
+                  <th scope="col" className="px-5 py-3">Region</th>
+                  <th scope="col" className="px-5 py-3">Visa Status</th>
+                  <th scope="col" className="px-5 py-3">Stay / Details</th>
+                  {isCombined && <th scope="col" className="px-5 py-3">Best Via</th>}
+                  <th scope="col" className="px-5 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -341,13 +346,16 @@ export function DestinationDirectory({
 
           {/* Mobile Card Grid */}
           <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 md:hidden">
-            {filteredDestinations.map((dest) => {
+            {filteredDestinations.map((dest, idx) => {
               const meta = VISA_CATEGORIES[dest.category];
               const saved = watchlist.includes(dest.destination_iso3);
               return (
                 <div
                   key={dest.destination_iso3}
-                  className="flex flex-col justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 dark:border-slate-800 dark:bg-slate-800/30"
+                  className={cn(
+                    "flex flex-col justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 dark:border-slate-800 dark:bg-slate-800/30",
+                    idx >= 6 && "deferred-card"
+                  )}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">

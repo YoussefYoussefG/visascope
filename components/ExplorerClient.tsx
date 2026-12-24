@@ -149,6 +149,7 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
 
               <button
                 type="button"
+                aria-pressed={isPrimarySaved}
                 onClick={() =>
                   void (isPrimarySaved
                     ? removeSavedPassport(data.passport.iso3)
@@ -286,8 +287,11 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
         )}
 
         {error && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
-            <AlertCircle className="h-4 w-4 shrink-0" />
+          <div
+            role="alert"
+            className="mt-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
@@ -319,7 +323,13 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
         onSelectCategory={setActiveCategory}
         onExplorePassport={(iso3) => {
           void handleSelectPassport(iso3);
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          const reduceMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+          ).matches;
+          window.scrollTo({
+            top: 0,
+            behavior: reduceMotion ? "auto" : "smooth",
+          });
         }}
         grantedBy={combinedView?.grantedBy}
         isCombined={isCombined}

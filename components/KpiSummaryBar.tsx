@@ -78,6 +78,7 @@ export function KpiSummaryBar({
           <button
             key={key}
             type="button"
+            aria-pressed={isActive}
             onClick={() => onSelectCategory(isActive ? "all" : key)}
             className={cn(
               "flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900",
@@ -92,7 +93,7 @@ export function KpiSummaryBar({
                 />
                 {meta.label}
               </span>
-              <Icon className={cn("h-4 w-4", meta.textClass)} />
+              <Icon className={cn("h-4 w-4", meta.textClass)} aria-hidden="true" />
             </div>
 
             <div className="mt-3 flex items-baseline justify-between gap-2">

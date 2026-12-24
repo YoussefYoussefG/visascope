@@ -29,7 +29,7 @@ const NAV_ITEMS = [
 export function Navbar() {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
-  const { user, authProvider, watchlist, openHub, openAuthModal } = useAuth();
+  const { user, authProvider, watchlist, hubOpen, openHub, openAuthModal } = useAuth();
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85">
@@ -56,7 +56,7 @@ export function Navbar() {
 
         <div className="flex items-center gap-1.5 sm:gap-2">
           <nav
-            aria-label="Primary navigation"
+            aria-label="Primary"
             className="flex items-center gap-0.5 rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 sm:gap-1 dark:border-slate-800 dark:bg-slate-900/80"
           >
             {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
@@ -66,14 +66,15 @@ export function Navbar() {
                 <Link
                   key={href}
                   href={href}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all sm:px-3 sm:text-sm",
                     isActive
-                      ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
+                      ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/80 dark:bg-slate-800 dark:text-white dark:ring-slate-700"
                       : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                   )}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">{label}</span>
                 </Link>
               );
@@ -88,7 +89,7 @@ export function Navbar() {
             aria-label="Support me on Buy Me a Coffee"
             className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-amber-400 px-2.5 text-xs font-bold text-slate-950 shadow-xs shadow-amber-500/25 transition-all hover:bg-amber-500 sm:px-3"
           >
-            <Coffee className="h-4 w-4 shrink-0" />
+            <Coffee className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="hidden lg:inline">Buy Me a Coffee</span>
             <span className="hidden sm:inline lg:hidden">Support</span>
           </a>
@@ -97,9 +98,11 @@ export function Navbar() {
             type="button"
             onClick={openHub}
             aria-label="Open Travel Hub"
+            aria-expanded={hubOpen}
+            aria-controls="travel-hub-dialog"
             className="relative flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <Bookmark className="h-4 w-4 text-indigo-500" />
+            <Bookmark className="h-4 w-4 text-indigo-500" aria-hidden="true" />
             <span className="hidden lg:inline">Hub</span>
             {watchlist.length > 0 && (
               <span className="font-mono-tabular inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] font-bold text-white">
@@ -117,14 +120,17 @@ export function Navbar() {
             >
               {user ? (
                 <>
-                  <UserCircle2 className="h-4 w-4 text-emerald-500" />
+                  <UserCircle2
+                    className="h-4 w-4 text-emerald-500"
+                    aria-hidden="true"
+                  />
                   <span className="hidden max-w-[90px] truncate lg:inline">
                     {user.displayName || user.email?.split("@")[0] || "Account"}
                   </span>
                 </>
               ) : (
                 <>
-                  <LogIn className="h-4 w-4" />
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden lg:inline">Sign In</span>
                 </>
               )}
@@ -138,9 +144,9 @@ export function Navbar() {
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
           >
             {theme === "dark" ? (
-              <Sun className="h-4 w-4" />
+              <Sun className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <Moon className="h-4 w-4" />
+              <Moon className="h-4 w-4" aria-hidden="true" />
             )}
           </button>
         </div>

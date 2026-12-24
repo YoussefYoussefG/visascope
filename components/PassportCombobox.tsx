@@ -171,7 +171,8 @@ export function PassportCombobox({
               <Search className="h-4 w-4 shrink-0 text-slate-400" />
               <input
                 ref={inputRef}
-                type="text"
+                type="search"
+                enterKeyHint="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
@@ -265,6 +266,7 @@ export function PassportCombobox({
               key={country.iso3}
               type="button"
               disabled={disabled}
+              aria-pressed={active}
               onClick={() => handleSelect(country.iso3)}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
