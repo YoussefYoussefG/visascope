@@ -3,6 +3,8 @@ import type { CountryRow } from "@/types/database";
 
 export interface CountryMetadata extends CountryRow {
   numericId: string | null;
+  /** GeoJSON coordinate order: [longitude, latitude] */
+  coordinates: [number, number] | null;
 }
 
 interface RawNamePair {
@@ -23,6 +25,7 @@ interface RawWorldCountry {
   subregion?: string;
   altSpellings?: string[];
   translations?: Record<string, RawNamePair>;
+  latlng?: [number, number];
 }
 
 interface CountrySearchEntry {
@@ -38,6 +41,7 @@ const CUSTOM_COUNTRY_OVERRIDES: Record<string, CountryMetadata> = {
     name: "Kosovo",
     region: "Europe",
     numericId: null,
+    coordinates: [20.903, 42.6026],
   },
 };
 
@@ -153,12 +157,17 @@ for (const entry of worldCountries as unknown as RawWorldCountry[]) {
   if (!iso3) continue;
 
   const numericId = entry.ccn3 ? String(entry.ccn3).padStart(3, "0") : null;
+  const coordinates: [number, number] | null =
+    Array.isArray(entry.latlng) && entry.latlng.length === 2
+      ? [entry.latlng[1], entry.latlng[0]]
+      : null;
   const meta: CountryMetadata = {
     iso3,
     iso2: entry.cca2 ? entry.cca2.toUpperCase() : null,
     name: entry.name?.common || iso3,
     region: entry.region || "Other",
     numericId,
+    coordinates,
   };
 
   countryByIso3.set(iso3, meta);
@@ -213,7 +222,12 @@ export function getCountryMeta(iso3: string): CountryMetadata {
     name: code,
     region: "Other",
     numericId: null,
+    coordinates: null,
   };
+}
+
+export function getCountryCoordinates(iso3: string): [number, number] | null {
+  return countryByIso3.get(iso3.toUpperCase())?.coordinates ?? null;
 }
 
 export function numericIdToIso3(
