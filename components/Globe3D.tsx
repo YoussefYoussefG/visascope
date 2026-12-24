@@ -31,6 +31,7 @@ export interface GlobeTooltipPayload {
   clickable: boolean;
   grantedVia?: string;
   areaKm2: number | null;
+  capital: string | null;
   subregion: string | null;
 }
 
@@ -1014,6 +1015,7 @@ export function Globe3D({
       clickable,
       grantedVia: iso3 && p.grantedBy ? p.grantedBy[iso3] : undefined,
       areaKm2: meta?.areaKm2 ?? null,
+      capital: meta?.capital ?? null,
       subregion: meta?.subregion ?? meta?.region ?? null,
     });
   }

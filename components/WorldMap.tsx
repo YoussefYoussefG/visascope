@@ -60,6 +60,7 @@ interface TooltipState {
   clickable: boolean;
   grantedVia?: string;
   areaKm2: number | null;
+  capital: string | null;
   subregion: string | null;
 }
 
@@ -517,6 +518,7 @@ export function WorldMap({
                         clickable,
                         grantedVia: iso3 && grantedBy ? grantedBy[iso3] : undefined,
                         areaKm2: meta?.areaKm2 ?? null,
+                        capital: meta?.capital ?? null,
                         subregion: meta?.subregion ?? meta?.region ?? null,
                       };
 
@@ -594,6 +596,7 @@ export function WorldMap({
                   clickable: true,
                   grantedVia: grantedBy ? grantedBy[iso3] : undefined,
                   areaKm2: meta.areaKm2,
+                  capital: meta.capital,
                   subregion: meta.subregion ?? meta.region,
                 };
 
@@ -814,21 +817,39 @@ export function WorldMap({
               {tooltip.detail}
             </p>
 
-            {tooltip.areaKm2 !== null && (
-              <p className="mt-1.5 flex items-center gap-1.5 border-t border-slate-100 pt-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-300">
-                <Maximize2
-                  className="h-3 w-3 shrink-0 text-indigo-500"
-                  aria-hidden="true"
-                />
-                <span className="font-mono-tabular font-semibold text-slate-900 dark:text-white">
-                  {formatAreaKm2(tooltip.areaKm2)}
-                </span>
+            {(tooltip.areaKm2 !== null || tooltip.capital) && (
+              <div className="mt-1.5 space-y-1 border-t border-slate-100 pt-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-300">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                  {tooltip.areaKm2 !== null && (
+                    <span className="inline-flex items-center gap-1">
+                      <Maximize2
+                        className="h-3 w-3 shrink-0 text-indigo-500"
+                        aria-hidden="true"
+                      />
+                      <strong className="font-mono-tabular text-slate-900 dark:text-white">
+                        {formatAreaKm2(tooltip.areaKm2)}
+                      </strong>
+                    </span>
+                  )}
+                  {tooltip.capital && (
+                    <span className="inline-flex items-center gap-1 truncate">
+                      <Landmark
+                        className="h-3 w-3 shrink-0 text-amber-500"
+                        aria-hidden="true"
+                      />
+                      <strong className="truncate font-semibold text-slate-900 dark:text-white">
+                        {tooltip.capital}
+                      </strong>
+                    </span>
+                  )}
+                </div>
                 {tooltip.subregion && (
-                  <span className="truncate text-slate-400">
-                    &middot; {tooltip.subregion}
-                  </span>
+                  <div className="truncate text-[10px] text-slate-400">
+                    {tooltip.subregion}
+                    {tooltip.iso3 === "USA" ? " · + 50 state capitals" : ""}
+                  </div>
                 )}
-              </p>
+              </div>
             )}
 
             {tooltip.grantedVia && (

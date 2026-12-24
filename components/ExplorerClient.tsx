@@ -20,6 +20,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { DestinationDirectory } from "@/components/DestinationDirectory";
 import { KpiSummaryBar } from "@/components/KpiSummaryBar";
 import { PassportCombobox } from "@/components/PassportCombobox";
+import { UsStateCapitalsPanel } from "@/components/UsStateCapitalsPanel";
 import { WorldMap } from "@/components/WorldMap";
 import {
   formatAreaKm2,
@@ -235,6 +236,26 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
 
           <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
             <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <Landmark className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+              <span>Capital</span>
+            </div>
+            <div className="mt-0.5 truncate text-sm font-bold text-slate-900 sm:text-base dark:text-white">
+              {selectedMeta.capital ?? "N/A"}
+            </div>
+            <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+              {selectedMeta.iso3 === "USA" ? (
+                "Federal capital · 50 states below"
+              ) : (
+                <span className="font-mono">
+                  ISO: {selectedMeta.iso3}
+                  {selectedMeta.iso2 ? ` · ${selectedMeta.iso2}` : ""}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
               <Globe2 className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
               <span>Global Size Rank</span>
             </div>
@@ -262,21 +283,10 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
                 : "World Region"}
             </div>
           </div>
-
-          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              <Landmark className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-              <span>Capital</span>
-            </div>
-            <div className="mt-0.5 truncate text-sm font-bold text-slate-900 sm:text-base dark:text-white">
-              {selectedMeta.capital ?? "N/A"}
-            </div>
-            <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-              ISO: {selectedMeta.iso3}
-              {selectedMeta.iso2 ? ` · ${selectedMeta.iso2}` : ""}
-            </div>
-          </div>
         </div>
+
+        {/* All 50 U.S. State Capitals when United States is selected */}
+        {data.passport.iso3 === "USA" && <UsStateCapitalsPanel />}
 
         {/* Dual / Multi-Passport Combiner Strip */}
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
