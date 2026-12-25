@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Users } from "lucide-react";
 import { useLocale } from "@/components/LocaleProvider";
+import { cn } from "@/lib/utils";
 
 const SESSION_KEY = "visascope_visit_counted_v1";
 
@@ -37,7 +38,15 @@ function fetchOrIncrementVisitors(): Promise<number | null> {
   return inFlightCountPromise;
 }
 
-export function VisitorCounter() {
+interface VisitorCounterProps {
+  className?: string;
+  alwaysShowLabel?: boolean;
+}
+
+export function VisitorCounter({
+  className,
+  alwaysShowLabel = false,
+}: VisitorCounterProps = {}) {
   const { bcp47, dict, t } = useLocale();
   const [count, setCount] = useState<number | null>(null);
 
@@ -62,7 +71,10 @@ export function VisitorCounter() {
     <div
       title={label}
       aria-label={label}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
+        className
+      )}
     >
       <span className="relative flex h-2 w-2" aria-hidden="true">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
@@ -70,7 +82,9 @@ export function VisitorCounter() {
       </span>
       <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
       <span className="font-mono-tabular">{formatted}</span>
-      <span className="hidden sm:inline">{dict.visits}</span>
+      <span className={alwaysShowLabel ? "inline" : "hidden xl:inline"}>
+        {dict.visits}
+      </span>
     </div>
   );
 }

@@ -193,7 +193,7 @@ export function AiVisaAdvisor({
           ref={triggerRef}
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-24 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-sky-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:scale-105 hover:shadow-xl"
+          className="fixed bottom-24 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-sky-600 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-500/30 transition-all hover:scale-105 hover:shadow-xl sm:px-4 sm:py-3 sm:text-sm"
         >
           <Sparkles className="h-4 w-4" aria-hidden="true" />
           <span>{dict.askAi}</span>
