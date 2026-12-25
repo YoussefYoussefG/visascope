@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="VisaScope — Global Visa Requirements &amp; Live Passport Ranking">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B14"/>
+      <stop offset="52%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <radialGradient id="glowIndigo" cx="76%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.34"/>
+      <stop offset="48%" stop-color="#3B82F6" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="glowEmerald" cx="14%" cy="16%" r="36%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="globeOcean" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#1E3A5F"/>
+      <stop offset="45%" stop-color="#0F2038"/>
+      <stop offset="86%" stop-color="#091324"/>
+      <stop offset="100%" stop-color="#060B16"/>
+    </radialGradient>
+
+    <radialGradient id="globeHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="72%" stop-color="#38BDF8" stop-opacity="0"/>
+      <stop offset="89%" stop-color="#38BDF8" stop-opacity="0.18"/>
+      <stop offset="96%" stop-color="#6366F1" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="rimLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#93C5FD" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0.45"/>
+    </linearGradient>
+
+    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="70%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#A5B4FC"/>
+    </linearGradient>
+
+    <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.95"/>
+    </linearGradient>
+
+    <pattern id="coordGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#94A3B8" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+
+    <clipPath id="cardClip">
+      <rect x="1" y="1" width="1198" height="358" rx="20" ry="20"/>
+    </clipPath>
+
+    <clipPath id="globeClip">
+      <circle cx="912" cy="182" r="134"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- Canvas & subtle ambient lighting -->
+    <rect x="0" y="0" width="1200" height="360" fill="url(#bg)"/>
+    <rect x="0" y="0" width="1200" height="360" fill="url(#coordGrid)"/>
+    <rect x="0" y="0" width="1200" height="360" fill="url(#glowIndigo)"/>
+    <rect x="0" y="0" width="1200" height="360" fill="url(#glowEmerald)"/>
+
+    <!-- Subtle top highlight hairline -->
+    <line x1="80" y1="1.5" x2="1120" y2="1.5" stroke="#6366F1" stroke-opacity="0.45" stroke-width="1"/>
+
+    <!-- Minimal corner registration ticks -->
+    <path d="M 28 36 L 28 24 L 40 24" fill="none" stroke="#475569" stroke-opacity="0.5" stroke-width="1"/>
+    <path d="M 1172 36 L 1172 24 L 1160 24" fill="none" stroke="#475569" stroke-opacity="0.5" stroke-width="1"/>
+    <path d="M 28 324 L 28 336 L 40 336" fill="none" stroke="#475569" stroke-opacity="0.5" stroke-width="1"/>
+    <path d="M 1172 324 L 1172 336 L 1160 336" fill="none" stroke="#475569" stroke-opacity="0.5" stroke-width="1"/>
+
+    <!-- LEFT EDITORIAL BLOCK -->
+    <!-- Status eyebrow pill -->
+    <rect x="64" y="54" width="246" height="28" rx="14" fill="#111C31" stroke="#1E3A5F" stroke-width="1"/>
+    <circle cx="82" cy="68" r="4" fill="#10B981"/>
+    <circle cx="82" cy="68" r="7.5" fill="#10B981" fill-opacity="0.2"/>
+    <text x="97" y="72.5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="1.2" fill="#CBD5E1">GLOBAL PASSPORT INTELLIGENCE</text>
+
+    <!-- Main display title -->
+    <text x="64" y="152" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="72" font-weight="800" letter-spacing="-2.4" fill="url(#titleGrad)">VisaScope</text>
+
+    <!-- Editorial subtitle -->
+    <text x="66" y="196" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="400" fill="#94A3B8">Real-time visa rules across 199 passports on an Equal Earth</text>
+    <text x="66" y="224" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="400" fill="#94A3B8">2D map &amp; 60 FPS 3D globe — localized in 5 languages with RTL.</text>
+
+    <!-- Metric chips row -->
+    <g transform="translate(64, 266)">
+      <rect x="0" y="0" width="132" height="44" rx="10" fill="#0F172A" fill-opacity="0.88" stroke="#1E293B" stroke-width="1"/>
+      <text x="14" y="19" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" font-weight="700" fill="#F8FAFC">199</text>
+      <text x="14" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#64748B">Passports</text>
+
+      <rect x="144" y="0" width="144" height="44" rx="10" fill="#0F172A" fill-opacity="0.88" stroke="#1E293B" stroke-width="1"/>
+      <text x="158" y="19" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" font-weight="700" fill="#10B981">39,601</text>
+      <text x="158" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#64748B">Visa Pairs</text>
+
+      <rect x="300" y="0" width="150" height="44" rx="10" fill="#0F172A" fill-opacity="0.88" stroke="#1E293B" stroke-width="1"/>
+      <text x="314" y="19" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" font-weight="700" fill="#60A5FA">5 Languages</text>
+      <text x="314" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#64748B">Auto RTL · Arabic</text>
+
+      <rect x="462" y="0" width="148" height="44" rx="10" fill="#0F172A" fill-opacity="0.88" stroke="#1E293B" stroke-width="1"/>
+      <text x="476" y="19" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" font-weight="700" fill="#A5B4FC">2D + 3D</text>
+      <text x="476" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#64748B">Map &amp; 60 FPS Globe</text>
+    </g>
+
+    <!-- RIGHT VISUAL BLOCK: 3D ORTHOGRAPHIC GLOBE -->
+    <!-- Outer orbital ring -->
+    <ellipse cx="912" cy="182" rx="188" ry="62" transform="rotate(-18 912 182)" fill="none" stroke="#38BDF8" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="4 6"/>
+    <!-- Atmospheric halo -->
+    <circle cx="912" cy="182" r="168" fill="url(#globeHalo)"/>
+
+    <!-- Globe body -->
+    <circle cx="912" cy="182" r="134" fill="url(#globeOcean)"/>
+
+    <g clip-path="url(#globeClip)">
+      <!-- Graticule latitude & longitude arcs -->
+      <ellipse cx="912" cy="182" rx="134" ry="26" fill="none" stroke="#38BDF8" stroke-opacity="0.12" stroke-width="1"/>
+      <ellipse cx="912" cy="126" rx="122" ry="20" fill="none" stroke="#38BDF8" stroke-opacity="0.1" stroke-width="1"/>
+      <ellipse cx="912" cy="238" rx="122" ry="20" fill="none" stroke="#38BDF8" stroke-opacity="0.1" stroke-width="1"/>
+      <ellipse cx="912" cy="182" rx="34" ry="134" fill="none" stroke="#38BDF8" stroke-opacity="0.11" stroke-width="1"/>
+      <ellipse cx="912" cy="182" rx="76" ry="134" fill="none" stroke="#38BDF8" stroke-opacity="0.11" stroke-width="1"/>
+      <ellipse cx="912" cy="182" rx="112" ry="134" fill="none" stroke="#38BDF8" stroke-opacity="0.09" stroke-width="1"/>
+      <line x1="778" y1="182" x2="1046" y2="182" stroke="#38BDF8" stroke-opacity="0.12" stroke-width="1"/>
+
+      <!-- Stylized continent silhouettes tinted with semantic visa colors -->
+      <!-- Europe / Eurasia -->
+      <path d="M 852 104 C 874 92, 916 86, 948 96 C 974 104, 1004 118, 1018 142 C 1024 152, 1012 162, 998 160 C 986 158, 976 146, 962 150 C 950 154, 948 168, 938 166 C 926 164, 918 146, 902 146 C 886 146, 872 152, 858 146 C 844 140, 838 114, 852 104 Z" fill="#10B981" fill-opacity="0.28" stroke="#10B981" stroke-opacity="0.55" stroke-width="1.2"/>
+      <!-- Africa / Middle East anchor -->
+      <path d="M 862 158 C 880 152, 906 158, 922 174 C 930 182, 932 204, 920 222 C 910 238, 898 258, 886 254 C 874 250, 870 224, 862 206 C 852 184, 846 164, 862 158 Z" fill="#6366F1" fill-opacity="0.34" stroke="#818CF8" stroke-opacity="0.65" stroke-width="1.2"/>
+      <!-- East / SE Asia hint -->
+      <path d="M 962 168 C 980 162, 1006 172, 1016 190 C 1022 202, 1014 218, 1000 220 C 984 222, 968 206, 958 192 C 952 182, 954 172, 962 168 Z" fill="#3B82F6" fill-opacity="0.32" stroke="#60A5FA" stroke-opacity="0.58" stroke-width="1.2"/>
+      <!-- Western Americas edge -->
+      <path d="M 786 132 C 804 128, 816 146, 812 168 C 808 188, 796 202, 804 224 C 808 238, 798 256, 784 252 C 774 248, 770 198, 774 166 Z" fill="#F59E0B" fill-opacity="0.24" stroke="#FBBF24" stroke-opacity="0.5" stroke-width="1.1"/>
+      <!-- Antarctica ice cap -->
+      <path d="M 804 294 C 846 276, 976 274, 1024 294 L 1024 324 L 804 324 Z" fill="#BAE6FD" fill-opacity="0.32" stroke="#BAE6FD" stroke-opacity="0.5" stroke-width="1"/>
+
+      <!-- Flight / mobility great-circle arcs -->
+      <path d="M 890 170 Q 934 102 992 146" fill="none" stroke="url(#arcGrad)" stroke-width="1.8" stroke-dasharray="4 4"/>
+      <path d="M 890 170 Q 936 168 986 192" fill="none" stroke="#60A5FA" stroke-opacity="0.7" stroke-width="1.4"/>
+      <path d="M 890 170 Q 842 132 800 162" fill="none" stroke="#FBBF24" stroke-opacity="0.6" stroke-width="1.2" stroke-dasharray="3 4"/>
+
+      <!-- Semantic visa-tier pins -->
+      <!-- Home / Selected (Indigo) -->
+      <circle cx="890" cy="170" r="11" fill="#6366F1" fill-opacity="0.28"/>
+      <circle cx="890" cy="170" r="5" fill="#6366F1" stroke="#FFFFFF" stroke-width="1.5"/>
+      <!-- Visa-Free (Emerald) -->
+      <circle cx="992" cy="146" r="9" fill="#10B981" fill-opacity="0.28"/>
+      <circle cx="992" cy="146" r="4.5" fill="#10B981" stroke="#FFFFFF" stroke-width="1.4"/>
+      <!-- On Arrival (Sky) -->
+      <circle cx="986" cy="192" r="4" fill="#3B82F6" stroke="#FFFFFF" stroke-width="1.2"/>
+      <!-- e-Visa (Amber) -->
+      <circle cx="800" cy="162" r="4" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1.2"/>
+      <!-- Visa Required (Rose) -->
+      <circle cx="942" cy="126" r="3.6" fill="#EF4444" stroke="#FFFFFF" stroke-width="1.1"/>
+      <!-- Subtle specular highlight -->
+      <ellipse cx="860" cy="118" rx="68" ry="44" fill="#FFFFFF" fill-opacity="0.045"/>
+    </g>
+
+    <!-- Crisp globe rim stroke -->
+    <circle cx="912" cy="182" r="134" fill="none" stroke="url(#rimLight)" stroke-width="1.6"/>
+
+    <!-- Floating glassmorphism tooltip card -->
+    <g transform="translate(954, 62)">
+      <rect x="0" y="0" width="186" height="62" rx="12" fill="#0F172A" fill-opacity="0.88" stroke="#334155" stroke-width="1"/>
+      <circle cx="18" cy="22" r="5" fill="#10B981"/>
+      <text x="30" y="26" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">Japan</text>
+      <rect x="128" y="12" width="46" height="19" rx="6" fill="#10B981" fill-opacity="0.18" stroke="#10B981" stroke-opacity="0.45" stroke-width="0.8"/>
+      <text x="151" y="25" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="700" fill="#6EE7B7">90D</text>
+      <text x="16" y="47" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#94A3B8">Visa-Free · 377,930 km²</text>
+    </g>
+
+    <!-- Secondary compact live badge -->
+    <g transform="translate(744, 248)">
+      <rect x="0" y="0" width="150" height="44" rx="10" fill="#0F172A" fill-opacity="0.88" stroke="#334155" stroke-width="1"/>
+      <circle cx="18" cy="22" r="4" fill="#6366F1"/>
+      <text x="30" y="19" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#A5B4FC">ANTARCTICA · ATA</text>
+      <text x="30" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#94A3B8">Treaty Permit</text>
+    </g>
+  </g>
+
+  <!-- Outer card border -->
+  <rect x="1" y="1" width="1198" height="358" rx="20" ry="20" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+</svg>
