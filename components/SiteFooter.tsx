@@ -1,7 +1,6 @@
 "use client";
 
 import { useLocale } from "@/components/LocaleProvider";
-import { VisitorCounter } from "@/components/VisitorCounter";
 
 export function SiteFooter() {
   const { dict } = useLocale();
@@ -21,7 +20,6 @@ export function SiteFooter() {
           </a>
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3">
-          <VisitorCounter className="inline-flex lg:hidden" alwaysShowLabel />
           <a
             href="https://buymeacoffee.com/focuswithyoussef"
             target="_blank"

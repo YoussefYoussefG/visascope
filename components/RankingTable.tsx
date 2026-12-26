@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useLocale } from "@/components/LocaleProvider";
+import { VisitorCounter } from "@/components/VisitorCounter";
 import { iso2ToFlagEmoji, matchesCountrySearch } from "@/lib/countries";
 import { cn } from "@/lib/utils";
 import type { PassportRankingRow, DataSourceMode } from "@/types/database";
@@ -121,9 +122,12 @@ export function RankingTable({
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
-              <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{dict.liveGlobalIndex}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{dict.liveGlobalIndex}</span>
+              </div>
+              <VisitorCounter className="inline-flex lg:hidden" alwaysShowLabel />
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
               {dict.rankingTitle}

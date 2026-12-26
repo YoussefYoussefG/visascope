@@ -22,6 +22,7 @@ import { KpiSummaryBar } from "@/components/KpiSummaryBar";
 import { useLocale } from "@/components/LocaleProvider";
 import { PassportCombobox } from "@/components/PassportCombobox";
 import { UsStateCapitalsPanel } from "@/components/UsStateCapitalsPanel";
+import { VisitorCounter } from "@/components/VisitorCounter";
 import { WorldMap } from "@/components/WorldMap";
 import {
   formatAreaKm2,
@@ -184,6 +185,8 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
                 />
                 {isPrimarySaved ? dict.saved : dict.save}
               </button>
+
+              <VisitorCounter className="inline-flex lg:hidden" alwaysShowLabel />
 
               <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
