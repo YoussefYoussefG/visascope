@@ -111,7 +111,7 @@ export function DestinationDirectory({
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={dict.searchDestinationPlaceholder}
                 aria-label={dict.searchDestinationPlaceholder}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-56 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-56 sm:text-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
               />
               {search && (
                 <button
@@ -131,7 +131,7 @@ export function DestinationDirectory({
                 value={regionFilter}
                 onChange={(e) => setRegionFilter(e.target.value)}
                 aria-label={dict.colRegion}
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-44 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-base text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-44 sm:text-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
               >
                 <option value="all">{dict.allRegions}</option>
                 {regions.map((region) => (
@@ -199,7 +199,7 @@ export function DestinationDirectory({
             aria-pressed={watchlistOnly}
             onClick={() => setWatchlistOnly((prev) => !prev)}
             className={cn(
-              "ms-auto inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all",
+              "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all sm:ms-auto",
               watchlistOnly
                 ? "border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
                 : "border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300"
@@ -378,7 +378,7 @@ export function DestinationDirectory({
                       type="button"
                       onClick={() => void toggleWatchlist(dest.destination_iso3)}
                       aria-label={`${saved ? dict.remove : dict.save} ${displayName}`}
-                      className="rounded-md p-1 text-slate-400"
+                      className="-m-1 rounded-md p-2 text-slate-400 sm:m-0 sm:p-1"
                     >
                       <Star
                         className={cn(

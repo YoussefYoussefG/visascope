@@ -87,7 +87,7 @@ export function UsStateCapitalsPanel() {
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative w-full lg:max-w-sm">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
                 aria-hidden="true"
               />
               <input
@@ -97,7 +97,7 @@ export function UsStateCapitalsPanel() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={dict.usSearchPlaceholder}
-                className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pe-8 ps-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="w-full rounded-lg border border-slate-200 bg-white py-2 pe-8 ps-8 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:py-1.5 sm:text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               />
               {search && (
                 <button

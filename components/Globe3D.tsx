@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import {
   geoContains,
-  geoDistance,
   geoGraticule10,
   geoOrthographic,
   geoPath,
@@ -55,6 +54,7 @@ interface Globe3DProps {
   onAutoRotatePause: () => void;
   onSelectCountry: (iso3: string) => void;
   onTooltipChange: (tooltip: GlobeTooltipPayload | null) => void;
+  onTouchInspect?: (tooltip: GlobeTooltipPayload | null) => void;
   spotlightIso3: string | null;
   shuffleRequest: ShuffleRequest | null;
   onShuffleLanded?: (iso3: string) => void;
@@ -80,8 +80,17 @@ interface ShuffleAnimation {
   endZoom: number;
 }
 
+interface MarkerWithVector {
+  dest: VisaDestinationItem;
+  coords: [number, number];
+  vx: number;
+  vy: number;
+  vz: number;
+}
+
 const GRATICULE = geoGraticule10();
-const HALF_PI = Math.PI / 2;
+const DEG_TO_RAD = Math.PI / 180;
+const MIN_VISIBLE_DOT = 0.03;
 
 // Offscreen sphere cache dimensions (radius 212 inside 512px leaves room for halo glow)
 const CACHE_SIZE = 512;
@@ -264,6 +273,7 @@ export function Globe3D({
   onAutoRotatePause,
   onSelectCountry,
   onTooltipChange,
+  onTouchInspect,
   spotlightIso3,
   shuffleRequest,
   onShuffleLanded,
@@ -275,7 +285,13 @@ export function Globe3D({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number | null>(null);
   const hoverRafRef = useRef<number | null>(null);
+  const dragRafRef = useRef<number | null>(null);
   const pendingHoverRef = useRef<{ x: number; y: number } | null>(null);
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartDistRef = useRef<number | null>(null);
+  const pinchStartZoomRef = useRef<number>(zoom);
+  const isPinchingRef = useRef<boolean>(false);
+  const isCoarseRef = useRef<boolean>(false);
   const lastFrameTimeRef = useRef<number>(0);
   const lastEmittedZoomRef = useRef<number>(zoom);
   const lastShuffleNonceRef = useRef<number | null>(null);
@@ -290,6 +306,22 @@ export function Globe3D({
     height: 0,
     dpr: 1,
   });
+
+  // Precompute unit sphere vectors for markers so hemisphere visibility is a fast dot product
+  const markersWithVectors = useMemo<MarkerWithVector[]>(() => {
+    return smallCountryMarkers.map(({ dest, coords }) => {
+      const lon = coords[0] * DEG_TO_RAD;
+      const lat = coords[1] * DEG_TO_RAD;
+      const cosLat = Math.cos(lat);
+      return {
+        dest,
+        coords,
+        vx: cosLat * Math.cos(lon),
+        vy: cosLat * Math.sin(lon),
+        vz: Math.sin(lat),
+      };
+    });
+  }, [smallCountryMarkers]);
 
   // Pre-group all 168 country polygons into ~5-6 color buckets so fill() runs ~6 times per frame
   const colorBuckets = useMemo<ColorBucket[]>(() => {
@@ -364,6 +396,7 @@ export function Globe3D({
     destinations,
     destinationMap,
     smallCountryMarkers,
+    markersWithVectors,
     colorBuckets,
     activeCategory,
     isDark,
@@ -373,6 +406,7 @@ export function Globe3D({
     onZoomChange,
     onSelectCountry,
     onTooltipChange,
+    onTouchInspect,
     onShuffleLanded,
     grantedBy,
     minZoom,
@@ -389,6 +423,7 @@ export function Globe3D({
       destinations,
       destinationMap,
       smallCountryMarkers,
+      markersWithVectors,
       colorBuckets,
       activeCategory,
       isDark,
@@ -398,6 +433,7 @@ export function Globe3D({
       onZoomChange,
       onSelectCountry,
       onTooltipChange,
+      onTouchInspect,
       onShuffleLanded,
       grantedBy,
       minZoom,
@@ -446,12 +482,14 @@ export function Globe3D({
       const baseRadius = Math.min(width, height) * 0.44;
       const radius = baseRadius * s.currentZoom;
 
-      // Adaptive resampling: faster during motion, razor-sharp when settled
+      const isCoarse = isCoarseRef.current;
+
+      // Adaptive resampling: faster during motion (especially on mobile), razor-sharp when settled
       projection
         .translate([cx, cy])
         .scale(radius)
         .rotate([s.rotLon, s.rotLat, 0])
-        .precision(isMoving ? 1.2 : 0.35);
+        .precision(isMoving ? (isCoarse ? 2.6 : 1.2) : 0.4);
 
       // Map cached 512px canvas (sphere radius 212) onto live canvas radius
       const stampSize = (CACHE_SIZE / CACHE_RADIUS) * radius;
@@ -461,20 +499,16 @@ export function Globe3D({
       // 1. Stamped atmospheric halo + shaded 3D ocean sphere
       ctx.drawImage(layers.backdrop, stampX, stampY, stampSize, stampSize);
 
-      // Clip interior layers strictly to the sphere disk
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.clip();
-
-      // 2. Curved latitude/longitude graticule (1 single stroke)
-      ctx.beginPath();
-      path(GRATICULE);
-      ctx.strokeStyle = dark
-        ? "rgba(148, 163, 184, 0.14)"
-        : "rgba(100, 116, 139, 0.16)";
-      ctx.lineWidth = 0.5;
-      ctx.stroke();
+      // 2. Curved latitude/longitude graticule (skip during active mobile motion for 60fps)
+      if (!(isMoving && isCoarse)) {
+        ctx.beginPath();
+        path(GRATICULE);
+        ctx.strokeStyle = dark
+          ? "rgba(148, 163, 184, 0.14)"
+          : "rgba(100, 116, 139, 0.16)";
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
 
       // 3. Batched country fills (~5-6 fill calls instead of 168!)
       for (let i = 0; i < p.colorBuckets.length; i++) {
@@ -549,13 +583,17 @@ export function Globe3D({
         ctx.stroke();
       }
 
-      // 5. Small islands & microstates markers on visible hemisphere
-      const centerGeo: [number, number] = [-s.rotLon, -s.rotLat];
-      const maxVisibleAngle = HALF_PI - 0.03;
+      // 5. Small islands & microstates markers on visible hemisphere (dot-product culled)
+      const cLon = -s.rotLon * DEG_TO_RAD;
+      const cLat = -s.rotLat * DEG_TO_RAD;
+      const cosCLat = Math.cos(cLat);
+      const cvx = cosCLat * Math.cos(cLon);
+      const cvy = cosCLat * Math.sin(cLon);
+      const cvz = Math.sin(cLat);
 
-      for (let i = 0; i < p.smallCountryMarkers.length; i++) {
-        const { dest, coords } = p.smallCountryMarkers[i];
-        if (geoDistance(coords, centerGeo) >= maxVisibleAngle) continue;
+      for (let i = 0; i < p.markersWithVectors.length; i++) {
+        const { dest, coords, vx, vy, vz } = p.markersWithVectors[i];
+        if (vx * cvx + vy * cvy + vz * cvz <= MIN_VISIBLE_DOT) continue;
 
         const projected = projection(coords);
         if (!projected) continue;
@@ -599,30 +637,37 @@ export function Globe3D({
       if (p.spotlightIso3) {
         const spotCoords =
           getCountryCoordinates(p.spotlightIso3) ?? spotlightItem?.centroid ?? null;
-        if (spotCoords && geoDistance(spotCoords, centerGeo) < maxVisibleAngle) {
-          const pt = projection(spotCoords);
-          if (pt) {
-            ctx.beginPath();
-            ctx.arc(pt[0], pt[1], 12, 0, Math.PI * 2);
-            ctx.strokeStyle = "rgba(245, 158, 11, 0.75)";
-            ctx.lineWidth = 2;
-            ctx.stroke();
+        if (spotCoords) {
+          const sLon = spotCoords[0] * DEG_TO_RAD;
+          const sLat = spotCoords[1] * DEG_TO_RAD;
+          const sCosLat = Math.cos(sLat);
+          const sDot =
+            sCosLat * Math.cos(sLon) * cvx +
+            sCosLat * Math.sin(sLon) * cvy +
+            Math.sin(sLat) * cvz;
+          if (sDot > MIN_VISIBLE_DOT) {
+            const pt = projection(spotCoords);
+            if (pt) {
+              ctx.beginPath();
+              ctx.arc(pt[0], pt[1], 12, 0, Math.PI * 2);
+              ctx.strokeStyle = "rgba(245, 158, 11, 0.75)";
+              ctx.lineWidth = 2;
+              ctx.stroke();
 
-            ctx.beginPath();
-            ctx.arc(pt[0], pt[1], 4.5, 0, Math.PI * 2);
-            ctx.fillStyle = "#f59e0b";
-            ctx.fill();
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 1.6;
-            ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(pt[0], pt[1], 4.5, 0, Math.PI * 2);
+              ctx.fillStyle = "#f59e0b";
+              ctx.fill();
+              ctx.strokeStyle = "#ffffff";
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+            }
           }
         }
       }
 
       // 7. Stamped specular highlight & limb darkening overlay
       ctx.drawImage(layers.lighting, stampX, stampY, stampSize, stampSize);
-
-      ctx.restore();
 
       // 8. Crisp live vector sphere rim outline
       ctx.beginPath();
@@ -753,7 +798,10 @@ export function Globe3D({
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const isCoarse =
+        window.matchMedia("(pointer: coarse)").matches || rect.width < 640;
+      isCoarseRef.current = isCoarse;
+      const dpr = Math.min(window.devicePixelRatio || 1, isCoarse ? 1.25 : 1.5);
       sizeRef.current = { width: rect.width, height: rect.height, dpr };
       canvas.width = Math.round(rect.width * dpr);
       canvas.height = Math.round(rect.height * dpr);
@@ -809,6 +857,10 @@ export function Globe3D({
       if (hoverRafRef.current !== null) {
         window.cancelAnimationFrame(hoverRafRef.current);
         hoverRafRef.current = null;
+      }
+      if (dragRafRef.current !== null) {
+        window.cancelAnimationFrame(dragRafRef.current);
+        dragRafRef.current = null;
       }
     };
   }, []);
@@ -951,19 +1003,24 @@ export function Globe3D({
       .rotate([s.rotLon, s.rotLat, 0]);
 
     // 1. Check small island / microstate markers first (easier to click/hover)
-    const centerGeo: [number, number] = [-s.rotLon, -s.rotLat];
-    const maxVisibleAngle = HALF_PI - 0.03;
+    const cLon = -s.rotLon * DEG_TO_RAD;
+    const cLat = -s.rotLat * DEG_TO_RAD;
+    const cosCLat = Math.cos(cLat);
+    const cvx = cosCLat * Math.cos(cLon);
+    const cvy = cosCLat * Math.sin(cLon);
+    const cvz = Math.sin(cLat);
     let closestMarker: { dest: VisaDestinationItem; distSq: number } | null = null;
+    const hitRadiusSq = isCoarseRef.current ? 18 * 18 : 11 * 11;
 
-    for (let i = 0; i < p.smallCountryMarkers.length; i++) {
-      const { dest, coords } = p.smallCountryMarkers[i];
-      if (geoDistance(coords, centerGeo) >= maxVisibleAngle) continue;
+    for (let i = 0; i < p.markersWithVectors.length; i++) {
+      const { dest, coords, vx, vy, vz } = p.markersWithVectors[i];
+      if (vx * cvx + vy * cvy + vz * cvz <= MIN_VISIBLE_DOT) continue;
       const projected = projection(coords);
       if (!projected) continue;
       const mdx = x - projected[0];
       const mdy = y - projected[1];
       const distSq = mdx * mdx + mdy * mdy;
-      if (distSq <= 11 * 11 && (!closestMarker || distSq < closestMarker.distSq)) {
+      if (distSq <= hitRadiusSq && (!closestMarker || distSq < closestMarker.distSq)) {
         closestMarker = { dest, distSq };
       }
     }
@@ -995,17 +1052,12 @@ export function Globe3D({
     return null;
   }
 
-  function emitTooltipForHit(
+  function buildTooltipPayload(
     x: number,
     y: number,
-    hit: { iso3: string | null; geoName: string } | null
-  ) {
+    hit: { iso3: string | null; geoName: string }
+  ): GlobeTooltipPayload {
     const p = propsRef.current;
-    if (!hit) {
-      p.onTooltipChange(null);
-      return;
-    }
-
     const { width, height } = sizeRef.current;
     const pos = clampTooltipPosition(x, y, width, height);
     const iso3 = hit.iso3;
@@ -1030,7 +1082,7 @@ export function Globe3D({
       ? false
       : Boolean(iso3 && (dest || iso3 === p.passportIso3));
 
-    p.onTooltipChange({
+    return {
       x: pos.x,
       y: pos.y,
       iso3: iso3 ?? "—",
@@ -1045,6 +1097,27 @@ export function Globe3D({
       subregion: isAntarctica
         ? p.dict.antarcticSubregion
         : p.translateRegion(meta?.subregion ?? meta?.region),
+    };
+  }
+
+  function emitTooltipForHit(
+    x: number,
+    y: number,
+    hit: { iso3: string | null; geoName: string } | null
+  ) {
+    const p = propsRef.current;
+    if (!hit) {
+      p.onTooltipChange(null);
+      return;
+    }
+    p.onTooltipChange(buildTooltipPayload(x, y, hit));
+  }
+
+  function scheduleDragDraw() {
+    if (dragRafRef.current !== null) return;
+    dragRafRef.current = window.requestAnimationFrame(() => {
+      dragRafRef.current = null;
+      drawRef.current(true);
     });
   }
 
@@ -1053,28 +1126,68 @@ export function Globe3D({
     if (!canvas) return;
     canvas.setPointerCapture(event.pointerId);
 
+    const pointers = activePointersRef.current;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
     const s = stateRef.current;
-    s.dragging = true;
-    s.pointerId = event.pointerId;
-    s.pointerDownX = event.clientX;
-    s.pointerDownY = event.clientY;
-    s.lastPointerX = event.clientX;
-    s.lastPointerY = event.clientY;
-    s.lastMoveTime = performance.now();
-    s.dragMoved = false;
     s.targetRot = null;
     s.shuffleAnim = null;
     s.velLon = 0;
     s.velLat = 0;
+
+    // 2-finger pinch-to-zoom initialization
+    if (pointers.size === 2) {
+      const [a, b] = Array.from(pointers.values());
+      pinchStartDistRef.current = Math.max(Math.hypot(a.x - b.x, a.y - b.y), 1);
+      pinchStartZoomRef.current = s.currentZoom;
+      isPinchingRef.current = true;
+      s.dragMoved = true;
+      s.dragging = false;
+      s.pointerId = null;
+      propsRef.current.onTooltipChange(null);
+      return;
+    }
+
+    if (pointers.size === 1) {
+      isPinchingRef.current = false;
+      s.dragging = true;
+      s.pointerId = event.pointerId;
+      s.pointerDownX = event.clientX;
+      s.pointerDownY = event.clientY;
+      s.lastPointerX = event.clientX;
+      s.lastPointerY = event.clientY;
+      s.lastMoveTime = performance.now();
+      s.dragMoved = false;
+    }
   }
 
   function handlePointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
+    const pointers = activePointersRef.current;
+    if (pointers.has(event.pointerId)) {
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    }
+
     const s = stateRef.current;
+
+    // Handle 2-finger pinch-to-zoom
+    if (pointers.size >= 2 && pinchStartDistRef.current !== null) {
+      const [a, b] = Array.from(pointers.values());
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const scale = dist / pinchStartDistRef.current;
+      const p = propsRef.current;
+      const nextZoom = clamp(pinchStartZoomRef.current * scale, p.minZoom, p.maxZoom);
+      s.currentZoom = nextZoom;
+      s.targetZoom = nextZoom;
+      const rounded = Number(nextZoom.toFixed(2));
+      if (Math.abs(rounded - lastEmittedZoomRef.current) >= 0.05) {
+        lastEmittedZoomRef.current = rounded;
+        p.onZoomChange(rounded);
+      }
+      scheduleDragDraw();
+      return;
+    }
 
     if (s.dragging && s.pointerId === event.pointerId) {
       const dx = event.clientX - s.lastPointerX;
@@ -1086,7 +1199,7 @@ export function Globe3D({
         event.clientX - s.pointerDownX,
         event.clientY - s.pointerDownY
       );
-      if (totalDist >= 5) {
+      if (totalDist >= 6) {
         s.dragMoved = true;
         propsRef.current.onTooltipChange(null);
       }
@@ -1106,9 +1219,16 @@ export function Globe3D({
       s.lastPointerY = event.clientY;
       s.lastMoveTime = now;
 
-      drawRef.current(true);
+      scheduleDragDraw();
       return;
     }
+
+    // Never run hover raycasting on touch screens (eliminates wasted geoContains work)
+    if (event.pointerType === "touch") return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
 
     // Throttle hover hit-testing to at most once per animation frame
     pendingHoverRef.current = { x, y };
@@ -1133,12 +1253,38 @@ export function Globe3D({
 
   function handlePointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current;
-    const s = stateRef.current;
-    if (!s.dragging || s.pointerId !== event.pointerId) return;
+    const pointers = activePointersRef.current;
+    pointers.delete(event.pointerId);
 
     if (canvas?.hasPointerCapture(event.pointerId)) {
       canvas.releasePointerCapture(event.pointerId);
     }
+
+    const s = stateRef.current;
+
+    if (isPinchingRef.current) {
+      if (pointers.size === 0) {
+        isPinchingRef.current = false;
+        pinchStartDistRef.current = null;
+        lastEmittedZoomRef.current = Number(s.currentZoom.toFixed(2));
+        propsRef.current.onZoomChange(lastEmittedZoomRef.current);
+        drawRef.current(false);
+      } else if (pointers.size === 1) {
+        // Transition cleanly back to single-finger drag without jump
+        const [[remainingId, pos]] = Array.from(pointers.entries());
+        pinchStartDistRef.current = null;
+        s.dragging = true;
+        s.pointerId = remainingId;
+        s.lastPointerX = pos.x;
+        s.lastPointerY = pos.y;
+        s.lastMoveTime = performance.now();
+        s.velLon = 0;
+        s.velLat = 0;
+      }
+      return;
+    }
+
+    if (!s.dragging || s.pointerId !== event.pointerId) return;
 
     const wasDrag = s.dragMoved;
     s.dragging = false;
@@ -1149,6 +1295,15 @@ export function Globe3D({
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
       const hit = hitTestAt(x, y);
+
+      if (event.pointerType === "touch" && propsRef.current.onTouchInspect) {
+        s.hoveredIso3 = hit?.iso3 ?? null;
+        propsRef.current.onTooltipChange(null);
+        propsRef.current.onTouchInspect(hit ? buildTooltipPayload(x, y, hit) : null);
+        drawRef.current(false);
+        return;
+      }
+
       const iso3 = hit?.iso3;
       if (iso3 && iso3 !== propsRef.current.passportIso3) {
         const dest = propsRef.current.destinationMap.get(iso3);

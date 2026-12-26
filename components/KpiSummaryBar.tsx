@@ -40,12 +40,12 @@ export function KpiSummaryBar({
   return (
     <section
       aria-label="Passport summary statistics"
-      className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5"
+      className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5"
     >
       {/* Global Rank Card */}
       <Link
         href="/ranking"
-        className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-600 to-indigo-700 p-4 text-white shadow-sm transition-all hover:shadow-md dark:border-indigo-500/30 dark:from-indigo-600/90 dark:to-slate-900"
+        className="group relative col-span-2 flex flex-col justify-between overflow-hidden rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-600 to-indigo-700 p-3.5 text-white shadow-sm transition-all hover:shadow-md sm:p-4 lg:col-span-1 dark:border-indigo-500/30 dark:from-indigo-600/90 dark:to-slate-900"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-100">
@@ -83,7 +83,7 @@ export function KpiSummaryBar({
             aria-pressed={isActive}
             onClick={() => onSelectCategory(isActive ? "all" : key)}
             className={cn(
-              "flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-start shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900",
+              "flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-start shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm sm:p-4 dark:border-slate-800 dark:bg-slate-900",
               isActive && meta.cardBorderActive
             )}
           >

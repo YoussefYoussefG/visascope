@@ -165,7 +165,7 @@ export function RankingTable({
               key={entry.passport_iso3}
               type="button"
               onClick={() => router.push(`/?passport=${entry.passport_iso3}`)}
-              className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-start shadow-xs transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40"
+              className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-start shadow-xs transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-sm sm:p-4 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40"
             >
               <div className="flex items-start justify-between gap-2">
                 <span
@@ -226,7 +226,7 @@ export function RankingTable({
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={dict.searchRankingPlaceholder}
                 aria-label={dict.searchRankingPlaceholder}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-60 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-60 sm:text-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
               />
               {search && (
                 <button
@@ -246,7 +246,7 @@ export function RankingTable({
                 value={regionFilter}
                 onChange={(e) => setRegionFilter(e.target.value)}
                 aria-label={dict.colRegion}
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-44 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-base text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:w-44 sm:text-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
               >
                 <option value="all">{dict.allRegions}</option>
                 {regions.map((region) => (
@@ -256,10 +256,137 @@ export function RankingTable({
                 ))}
               </select>
             </div>
+            <div className="relative md:hidden">
+              <ArrowUpDown className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <select
+                value={sortKey}
+                onChange={(e) => {
+                  const next = e.target.value as SortKey;
+                  setSortKey(next);
+                  setSortDir(next === "rank" || next === "country_name" ? "asc" : "desc");
+                }}
+                aria-label={dict.colGlobalRank}
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-base text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
+              >
+                <option value="rank">{dict.colGlobalRank}</option>
+                <option value="mobility_score">{dict.colMobilityScore}</option>
+                <option value="visa_free_count">{dict.categories.visa_free.label}</option>
+                <option value="country_name">{dict.colCountry}</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Card View */}
+        <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 md:hidden">
+          {filteredAndSorted.length === 0 ? (
+            <div className="col-span-full px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+              {t("noPassportsMatch", { query: search })}
+            </div>
+          ) : (
+            filteredAndSorted.map((row, idx) => {
+              const total =
+                row.visa_free_count +
+                  row.visa_on_arrival_count +
+                  row.e_visa_count +
+                  row.visa_required_count || 1;
+              const vfPct = (row.visa_free_count / total) * 100;
+              const voaPct = (row.visa_on_arrival_count / total) * 100;
+              const evPct = (row.e_visa_count / total) * 100;
+              const vrPct = (row.visa_required_count / total) * 100;
+              const displayName = getCountryName(
+                row.passport_iso3,
+                row.country_name
+              );
+
+              return (
+                <button
+                  key={row.passport_iso3}
+                  type="button"
+                  onClick={() => router.push(`/?passport=${row.passport_iso3}`)}
+                  className={cn(
+                    "flex flex-col gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 text-start transition-colors active:bg-indigo-50/60 dark:border-slate-800 dark:bg-slate-800/30 dark:active:bg-slate-800",
+                    idx >= 8 && "deferred-card"
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={cn(
+                          "font-mono-tabular inline-flex min-w-[2.5rem] shrink-0 items-center justify-center rounded-lg border px-1.5 py-0.5 text-xs font-bold",
+                          getRankBadgeClass(row.rank)
+                        )}
+                      >
+                        #{row.rank}
+                      </span>
+                      <span className="text-xl leading-none" aria-hidden="true">
+                        {iso2ToFlagEmoji(row.iso2)}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                          {displayName}
+                        </div>
+                        <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="font-mono">{row.passport_iso3}</span>
+                          {row.region && (
+                            <span> &middot; {translateRegion(row.region)}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="font-mono-tabular shrink-0 text-base font-extrabold text-indigo-600 dark:text-indigo-400">
+                      {row.mobility_score}
+                    </span>
+                  </div>
+
+                  <div
+                    className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-800"
+                    aria-hidden="true"
+                  >
+                    <div className="h-full bg-emerald-500" style={{ width: `${vfPct}%` }} />
+                    <div className="h-full bg-sky-500" style={{ width: `${voaPct}%` }} />
+                    <div className="h-full bg-amber-500" style={{ width: `${evPct}%` }} />
+                    <div className="h-full bg-rose-500" style={{ width: `${vrPct}%` }} />
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1.5 text-center text-[11px]">
+                    <div className="rounded-lg bg-white px-1.5 py-1 dark:bg-slate-900">
+                      <div className="font-mono-tabular font-bold text-emerald-600 dark:text-emerald-400">
+                        {row.visa_free_count}
+                      </div>
+                      <div className="truncate text-[9px] text-slate-400">VF</div>
+                    </div>
+                    <div className="rounded-lg bg-white px-1.5 py-1 dark:bg-slate-900">
+                      <div className="font-mono-tabular font-bold text-sky-600 dark:text-sky-400">
+                        {row.visa_on_arrival_count}
+                      </div>
+                      <div className="truncate text-[9px] text-slate-400">VOA</div>
+                    </div>
+                    <div className="rounded-lg bg-white px-1.5 py-1 dark:bg-slate-900">
+                      <div className="font-mono-tabular font-bold text-amber-600 dark:text-amber-400">
+                        {row.e_visa_count}
+                      </div>
+                      <div className="truncate text-[9px] text-slate-400">e-Visa</div>
+                    </div>
+                    <div className="rounded-lg bg-white px-1.5 py-1 dark:bg-slate-900">
+                      <div className="font-mono-tabular font-bold text-rose-600 dark:text-rose-400">
+                        {row.visa_required_count}
+                      </div>
+                      <div className="truncate text-[9px] text-slate-400">Req</div>
+                    </div>
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label={dict.rankingTitle}
+          className="hidden overflow-x-auto md:block"
+        >
           <table className="w-full min-w-[760px] text-start text-sm">
             <caption className="sr-only">{dict.rankingTitle}</caption>
             <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">

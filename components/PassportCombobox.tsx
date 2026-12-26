@@ -57,7 +57,7 @@ export function PassportCombobox({
   }, [query, open]);
 
   useEffect(() => {
-    function handleOutsideClick(event: MouseEvent) {
+    function handleOutsidePointer(event: PointerEvent) {
       if (
         containerRef.current &&
         !containerRef.current.contains(event.target as Node)
@@ -65,8 +65,8 @@ export function PassportCombobox({
         setOpen(false);
       }
     }
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("pointerdown", handleOutsidePointer);
+    return () => document.removeEventListener("pointerdown", handleOutsidePointer);
   }, []);
 
   useEffect(() => {
@@ -185,7 +185,7 @@ export function PassportCombobox({
                 onKeyDown={handleKeyDown}
                 placeholder={dict.searchAnyLanguage}
                 aria-label={dict.searchAnyLanguage}
-                className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500"
+                className="w-full bg-transparent text-base text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-sm dark:text-white dark:placeholder:text-slate-500"
               />
               {query && (
                 <button
@@ -203,7 +203,7 @@ export function PassportCombobox({
               ref={listRef}
               role="listbox"
               aria-label={dict.navExplorer}
-              className="max-h-72 overflow-y-auto p-1.5"
+              className="max-h-[min(18rem,45dvh)] overflow-y-auto overscroll-contain p-1.5"
             >
               {filteredCountries.length === 0 ? (
                 <li className="px-3 py-6 text-center text-sm text-slate-500 dark:text-slate-400">

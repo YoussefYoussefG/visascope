@@ -154,7 +154,7 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
   return (
     <div className="space-y-6">
       {/* Hero / Passport Picker Header */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
           <div className="max-w-2xl space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -330,7 +330,7 @@ export function ExplorerClient({ countries, initialData }: ExplorerClientProps) 
                 }}
                 disabled={combiningLoading}
                 aria-label={dict.addSecondPassport}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="max-w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-base font-medium text-slate-700 focus:border-indigo-500 focus:outline-none sm:py-1 sm:text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 <option value="">{dict.addSecondPassport}</option>
                 {countries

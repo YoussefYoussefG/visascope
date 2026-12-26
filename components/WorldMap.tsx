@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import dynamic from "next/dynamic";
 import {
   ComposableMap,
   Geographies,
@@ -15,6 +16,7 @@ import {
   Dices,
   Globe,
   Landmark,
+  Loader2,
   Map as MapIcon,
   Maximize2,
   Minus,
@@ -25,7 +27,19 @@ import {
   X,
 } from "lucide-react";
 import worldAtlas from "world-atlas/countries-110m.json";
-import { Globe3D, type ShuffleRequest } from "@/components/Globe3D";
+import type { GlobeTooltipPayload, ShuffleRequest } from "@/components/Globe3D";
+
+const Globe3D = dynamic(
+  () => import("@/components/Globe3D").then((mod) => mod.Globe3D),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-500 dark:bg-[#0b1220] dark:text-slate-400">
+        <Loader2 className="h-6 w-6 animate-spin text-indigo-500" aria-hidden="true" />
+      </div>
+    ),
+  }
+);
 import { useLocale } from "@/components/LocaleProvider";
 import { useTheme } from "@/components/ThemeProvider";
 import {
@@ -109,6 +123,8 @@ export function WorldMap({
   const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
   const [hoveredIso3, setHoveredIso3] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const [inspectedCountry, setInspectedCountry] =
+    useState<GlobeTooltipPayload | null>(null);
 
   const destinationMap = useMemo(() => {
     const map = new Map<string, VisaDestinationItem>();
@@ -118,11 +134,12 @@ export function WorldMap({
     return map;
   }, [destinations]);
 
-  // Clear random spotlight when switching the active passport
+  // Clear random spotlight and mobile inspect card when switching the active passport
   useEffect(() => {
     setSpotlightDest(null);
     setShuffling(false);
     setShuffleRequest(null);
+    setInspectedCountry(null);
   }, [passportIso3]);
 
   const smallCountryMarkers = useMemo(() => {
@@ -231,6 +248,7 @@ export function WorldMap({
     if (nextMode === viewMode) return;
     setTooltip(null);
     setHoveredIso3(null);
+    setInspectedCountry(null);
     setZoom(DEFAULT_ZOOM);
     if (nextMode === "3d") {
       setResetSignal((prev) => prev + 1);
@@ -276,6 +294,7 @@ export function WorldMap({
     setAutoRotate(false);
     setTooltip(null);
     setHoveredIso3(null);
+    setInspectedCountry(null);
     setSpotlightDest(null);
     setShuffling(true);
     setShuffleRequest({ iso3: chosen.destination_iso3, nonce: Date.now() });
@@ -304,6 +323,7 @@ export function WorldMap({
     setCenter(DEFAULT_CENTER);
     setZoom(DEFAULT_ZOOM);
     setSpotlightDest(null);
+    setInspectedCountry(null);
     setShuffling(false);
     setShuffleRequest(null);
     if (viewMode === "3d") {
@@ -337,7 +357,7 @@ export function WorldMap({
             onClick={handleVisitMe}
             aria-label={dict.visitMeAria}
             title={dict.visitMeAria}
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:from-emerald-600 hover:to-teal-600 active:scale-95"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:from-emerald-600 hover:to-teal-600 active:scale-95 sm:h-8"
           >
             <Dices
               className={cn("h-3.5 w-3.5 shrink-0", shuffling && "animate-spin")}
@@ -390,7 +410,7 @@ export function WorldMap({
               aria-label={autoRotate ? dict.pauseSpinAria : dict.resumeSpinAria}
               onClick={() => setAutoRotate((prev) => !prev)}
               className={cn(
-                "flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors",
+                "flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors sm:h-8",
                 autoRotate
                   ? "border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-300"
                   : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
@@ -411,7 +431,7 @@ export function WorldMap({
               type="button"
               onClick={handleZoomIn}
               aria-label={dict.zoomIn}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:h-8 sm:w-8 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -419,7 +439,7 @@ export function WorldMap({
               type="button"
               onClick={handleZoomOut}
               aria-label={dict.zoomOut}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:h-8 sm:w-8 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -427,7 +447,7 @@ export function WorldMap({
               type="button"
               onClick={handleReset}
               aria-label={dict.resetMap}
-              className="flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              className="flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:h-8 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">{dict.reset}</span>
@@ -438,8 +458,8 @@ export function WorldMap({
 
       <div
         ref={wrapperRef}
-        className="relative w-full overflow-hidden bg-slate-100 dark:bg-[#0b1220]"
-        style={{ aspectRatio: "16 / 8.5", minHeight: "320px", maxHeight: "560px" }}
+        className="isolated-widget relative min-h-[340px] w-full overflow-hidden bg-slate-100 sm:min-h-[380px] dark:bg-[#0b1220]"
+        style={{ aspectRatio: "16 / 8.5", maxHeight: "560px" }}
       >
         {viewMode === "2d" ? (
           <ComposableMap
@@ -546,10 +566,12 @@ export function WorldMap({
                           clickable ? "cursor-pointer" : "cursor-default"
                         )}
                         onMouseEnter={(e) => {
+                          if (window.matchMedia("(pointer: coarse)").matches) return;
                           setHoveredIso3(iso3);
                           updateTooltipPosition(e, tooltipPayload);
                         }}
                         onMouseMove={(e) => {
+                          if (window.matchMedia("(pointer: coarse)").matches) return;
                           updateTooltipPosition(e, tooltipPayload);
                         }}
                         onMouseLeave={() => {
@@ -557,6 +579,12 @@ export function WorldMap({
                           setTooltip(null);
                         }}
                         onClick={() => {
+                          if (window.matchMedia("(pointer: coarse)").matches) {
+                            setTooltip(null);
+                            setHoveredIso3(iso3);
+                            setInspectedCountry({ ...tooltipPayload, x: 0, y: 0 });
+                            return;
+                          }
                           if (!isAntarctica && iso3 && dest && iso3 !== passportIso3) {
                             setTooltip(null);
                             onSelectCountry(iso3);
@@ -618,10 +646,12 @@ export function WorldMap({
                       tabIndex={0}
                       className="cursor-pointer outline-none transition-[fill,stroke,opacity] duration-150"
                       onMouseEnter={(e) => {
+                        if (window.matchMedia("(pointer: coarse)").matches) return;
                         setHoveredIso3(iso3);
                         updateTooltipPosition(e, tooltipPayload);
                       }}
                       onMouseMove={(e) => {
+                        if (window.matchMedia("(pointer: coarse)").matches) return;
                         updateTooltipPosition(e, tooltipPayload);
                       }}
                       onMouseLeave={() => {
@@ -629,6 +659,12 @@ export function WorldMap({
                         setTooltip(null);
                       }}
                       onClick={() => {
+                        if (window.matchMedia("(pointer: coarse)").matches) {
+                          setTooltip(null);
+                          setHoveredIso3(iso3);
+                          setInspectedCountry({ ...tooltipPayload, x: 0, y: 0 });
+                          return;
+                        }
                         if (iso3 !== passportIso3) {
                           setTooltip(null);
                           onSelectCountry(iso3);
@@ -656,9 +692,16 @@ export function WorldMap({
             onSelectCountry={(iso3) => {
               setTooltip(null);
               setSpotlightDest(null);
+              setInspectedCountry(null);
               onSelectCountry(iso3);
             }}
             onTooltipChange={setTooltip}
+            onTouchInspect={(payload) => {
+              if (payload) {
+                setSpotlightDest(null);
+              }
+              setInspectedCountry(payload);
+            }}
             spotlightIso3={spotlightDest?.destination_iso3 ?? null}
             shuffleRequest={shuffleRequest}
             onShuffleLanded={handleShuffleLanded}
@@ -775,6 +818,117 @@ export function WorldMap({
           </div>
         )}
 
+        {/* Mobile Tap-to-Inspect Country Card */}
+        {inspectedCountry && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute bottom-3 left-3 right-3 z-20 mx-auto max-w-sm rounded-2xl border border-slate-200/90 bg-white/95 p-3.5 shadow-xl backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/95 sm:right-auto"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setInspectedCountry(null);
+                setHoveredIso3(null);
+              }}
+              aria-label={dict.close}
+              className="absolute end-2.5 top-2.5 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <div className="flex items-center gap-2.5 pe-8">
+              <span className="text-2xl leading-none" aria-hidden="true">
+                {iso2ToFlagEmoji(inspectedCountry.iso2)}
+              </span>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                  {inspectedCountry.name}
+                </div>
+                <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="font-mono">{inspectedCountry.iso3}</span>
+                  {inspectedCountry.subregion && (
+                    <span> &middot; {inspectedCountry.subregion}</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {inspectedCountry.iso3 === "ATA" ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+                  {dict.antarcticTreaty}
+                </span>
+              ) : inspectedCountry.category === "unknown" ? (
+                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  {dict.reqNoData}
+                </span>
+              ) : (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                    VISA_CATEGORIES[inspectedCountry.category].badgeClass
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      VISA_CATEGORIES[inspectedCountry.category].dotClass
+                    )}
+                  />
+                  {dict.categories[inspectedCountry.category].label}
+                </span>
+              )}
+              <span className="text-[11px] text-slate-600 dark:text-slate-300">
+                {inspectedCountry.detail}
+              </span>
+            </div>
+
+            {(inspectedCountry.areaKm2 !== null || inspectedCountry.capital) && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-300">
+                {inspectedCountry.areaKm2 !== null && (
+                  <span className="inline-flex items-center gap-1">
+                    <Maximize2 className="h-3 w-3 text-indigo-500" aria-hidden="true" />
+                    <strong className="font-mono-tabular text-slate-900 dark:text-white">
+                      {formatAreaKm2(inspectedCountry.areaKm2)}
+                    </strong>
+                  </span>
+                )}
+                {inspectedCountry.capital && (
+                  <span className="inline-flex items-center gap-1 truncate">
+                    <Landmark className="h-3 w-3 text-amber-500" aria-hidden="true" />
+                    <span>{inspectedCountry.capital}</span>
+                  </span>
+                )}
+              </div>
+            )}
+
+            {inspectedCountry.grantedVia && (
+              <p className="mt-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                {t("bestAccessVia", { iso: inspectedCountry.grantedVia })}
+              </p>
+            )}
+
+            {inspectedCountry.clickable &&
+              inspectedCountry.iso3 !== passportIso3 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const iso = inspectedCountry.iso3;
+                    setInspectedCountry(null);
+                    setHoveredIso3(null);
+                    onSelectCountry(iso);
+                  }}
+                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+                >
+                  <span>{dict.explorePassport}</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+          </div>
+        )}
+
         {tooltip && (
           <div
             role="tooltip"
@@ -782,7 +936,7 @@ export function WorldMap({
               left: `${tooltip.x}px`,
               top: `${tooltip.y}px`,
             }}
-            className="pointer-events-none absolute z-30 w-58 rounded-xl border border-slate-200/90 bg-white/95 p-3 shadow-lg backdrop-blur-sm dark:border-slate-700/90 dark:bg-slate-900/95"
+            className="pointer-events-none absolute z-30 w-58 max-w-[calc(100%-1.5rem)] rounded-xl border border-slate-200/90 bg-white/95 p-3 shadow-lg backdrop-blur-sm dark:border-slate-700/90 dark:bg-slate-900/95"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">

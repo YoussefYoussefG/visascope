@@ -151,8 +151,8 @@ export function AnalyticsDashboard({
       </section>
 
       {/* Global KPI Cards */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {dict.avgMobilityScore}
           </div>
@@ -164,7 +164,7 @@ export function AnalyticsDashboard({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {dict.strongestPassport}
           </div>
@@ -181,7 +181,7 @@ export function AnalyticsDashboard({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {dict.mostWelcomingCountry}
           </div>
@@ -198,7 +198,7 @@ export function AnalyticsDashboard({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {dict.datasetCompleteness}
           </div>
@@ -371,12 +371,12 @@ export function AnalyticsDashboard({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid w-full grid-cols-1 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap">
             <select
               value={isoA}
               onChange={(e) => setIsoA(e.target.value)}
               aria-label={dict.comparatorTitle}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="w-full max-w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base font-medium text-slate-900 focus:border-indigo-500 focus:outline-none sm:w-auto sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
               {countries.map((c) => (
                 <option key={c.iso3} value={c.iso3}>
@@ -384,12 +384,12 @@ export function AnalyticsDashboard({
                 </option>
               ))}
             </select>
-            <span className="text-xs font-bold uppercase text-slate-400">{dict.vsLabel}</span>
+            <span className="text-center text-xs font-bold uppercase text-slate-400">{dict.vsLabel}</span>
             <select
               value={isoB}
               onChange={(e) => setIsoB(e.target.value)}
               aria-label={dict.comparatorTitle}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="w-full max-w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base font-medium text-slate-900 focus:border-indigo-500 focus:outline-none sm:w-auto sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
               {countries.map((c) => (
                 <option key={c.iso3} value={c.iso3}>
@@ -629,7 +629,7 @@ export function AnalyticsDashboard({
                 value={opennessSearch}
                 onChange={(e) => setOpennessSearch(e.target.value)}
                 placeholder={dict.searchOpennessPlaceholder}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-52 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-base focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-52 sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               {opennessSearch && (
                 <button
@@ -648,7 +648,7 @@ export function AnalyticsDashboard({
                 value={opennessRegion}
                 onChange={(e) => setOpennessRegion(e.target.value)}
                 aria-label={dict.colRegion}
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-40 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2 pe-8 ps-9 text-base focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-40 sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
                 <option value="all">{dict.allRegions}</option>
                 {regions.map((r) => (
@@ -661,7 +661,85 @@ export function AnalyticsDashboard({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Card View */}
+        <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 md:hidden">
+          {filteredOpenness.slice(0, 60).map((row, idx) => (
+            <Link
+              key={row.destination_iso3}
+              href={`/?passport=${row.destination_iso3}`}
+              className={cn(
+                "flex flex-col gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 transition-colors active:bg-indigo-50/60 dark:border-slate-800 dark:bg-slate-800/30 dark:active:bg-slate-800",
+                idx >= 8 && "deferred-card"
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="font-mono-tabular shrink-0 text-xs font-bold text-slate-500 dark:text-slate-400">
+                    #{row.rank}
+                  </span>
+                  <span className="text-xl leading-none" aria-hidden="true">
+                    {iso2ToFlagEmoji(row.destination_iso2)}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                      {getCountryName(row.destination_iso3, row.destination_name)}
+                    </div>
+                    <div className="truncate text-[11px] text-slate-400">
+                      <span className="font-mono">{row.destination_iso3}</span> &middot;{" "}
+                      {translateRegion(row.region)}
+                    </div>
+                  </div>
+                </div>
+                <span className="font-mono-tabular shrink-0 text-base font-extrabold text-emerald-600 dark:text-emerald-400">
+                  {row.welcoming_score}
+                </span>
+              </div>
+
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-500"
+                  style={{
+                    width: `${(row.welcoming_score / Math.max(globalStats.totalPassports - 1, 1)) * 100}%`,
+                  }}
+                />
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5 text-center text-[11px]">
+                <div className="rounded-lg bg-white px-1.5 py-1 dark:bg-slate-900">
+                  <div className="font-mono-tabular font-bold text-emerald-600 dark:text-emerald-400">
+                    {row.visa_free_inbound}
+                  </div>
+                  <div className="truncate text-[9px] text-slate-400">VF</div>
+                </div>
+                <div className="rounded-lg bg-white px-1.5 py-1 dark:bg-slate-900">
+                  <div className="font-mono-tabular font-bold text-sky-600 dark:text-sky-400">
+                    {row.visa_on_arrival_inbound}
+                  </div>
+                  <div className="truncate text-[9px] text-slate-400">VOA</div>
+                </div>
+                <div className="rounded-lg bg-white px-1.5 py-1 dark:bg-slate-900">
+                  <div className="font-mono-tabular font-bold text-amber-600 dark:text-amber-400">
+                    {row.e_visa_inbound}
+                  </div>
+                  <div className="truncate text-[9px] text-slate-400">e-Visa</div>
+                </div>
+                <div className="rounded-lg bg-white px-1.5 py-1 dark:bg-slate-900">
+                  <div className="font-mono-tabular font-bold text-rose-600 dark:text-rose-400">
+                    {row.visa_required_inbound}
+                  </div>
+                  <div className="truncate text-[9px] text-slate-400">Req</div>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label={dict.opennessTitle}
+          className="hidden overflow-x-auto md:block"
+        >
           <table className="w-full min-w-[680px] text-start text-sm">
             <caption className="sr-only">{dict.opennessTitle}</caption>
             <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">

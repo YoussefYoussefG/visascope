@@ -205,7 +205,7 @@ export function AiVisaAdvisor({
         <div
           role="dialog"
           aria-label={dict.aiTitle}
-          className="fixed bottom-24 right-5 z-50 flex h-[540px] max-h-[calc(100vh-7.5rem)] w-[calc(100vw-2.5rem)] max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+          className="fixed inset-x-3 bottom-24 z-50 flex h-[min(520px,calc(100dvh-8.5rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:right-5 sm:w-full sm:max-w-md dark:border-slate-800 dark:bg-slate-900"
         >
           <div className="flex items-start justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-indigo-600 to-sky-600 px-4 py-3 text-white dark:border-slate-800">
             <div className="space-y-0.5">
@@ -298,7 +298,7 @@ export function AiVisaAdvisor({
               onChange={(e) => setInput(e.target.value)}
               disabled={sending}
               placeholder={t("aiPlaceholder", { profile: profileLabel })}
-              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
             <button
               type="submit"

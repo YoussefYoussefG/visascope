@@ -7,7 +7,7 @@ export function SiteFooter() {
   const { dict } = useLocale();
 
   return (
-    <footer className="border-t border-slate-200/80 bg-white/60 py-6 text-xs text-slate-500 dark:border-slate-800/80 dark:bg-slate-950/60 dark:text-slate-400">
+    <footer className="border-t border-slate-200/80 bg-white/60 pb-[max(6rem,env(safe-area-inset-bottom))] pt-6 text-xs text-slate-500 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] dark:border-slate-800/80 dark:bg-slate-950/60 dark:text-slate-400">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 sm:flex-row sm:px-6 lg:px-8">
         <p>
           {dict.footerTagline} &middot;{" "}

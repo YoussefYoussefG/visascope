@@ -22,6 +22,8 @@
 
   html {
     scrollbar-gutter: stable;
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -32,6 +34,11 @@
 
   body {
     @apply bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100;
+    overflow-wrap: break-word;
+  }
+
+  :where(a, code) {
+    overflow-wrap: anywhere;
   }
 
   h1,
@@ -160,7 +167,9 @@ dialog[open]::backdrop {
   border: 0;
   background: transparent;
   block-size: 100svh;
-  max-block-size: 100svh;
+  block-size: 100dvh;
+  max-block-size: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   inline-size: min(24rem, 92dvw);
   max-inline-size: none;
   opacity: 0;
@@ -222,4 +231,15 @@ dialog[open]::backdrop {
 .deferred-card {
   content-visibility: auto;
   contain-intrinsic-size: auto none auto 148px;
+}
+
+.isolated-widget {
+  contain: layout style paint;
+}
+
+@supports not (content-visibility: auto) {
+  .deferred-section,
+  .deferred-card {
+    contain: layout style paint;
+  }
 }
